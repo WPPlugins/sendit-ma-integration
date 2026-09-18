@@ -1,0 +1,166 @@
+/**
+ * Sendit.ma — styles de la page de réglages (WooCommerce → Sendit.ma).
+ *
+ * Extrait d'un bloc <style> injecté dans admin_head : un fichier est mis en
+ * cache par le navigateur et satisfait les règles de WordPress.org.
+ */
+
+/* Header de la page.
+   Le logo porte déjà le nom « Sendit » : il est posé à une taille discrète et
+   le titre l'accompagne, séparé par un filet, plutôt que de le répéter. */
+.sendit-header {
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    border-bottom: 0;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-radius: 4px 4px 0 0;
+    margin-top: 20px;
+}
+.sendit-header img {
+    height: 28px;
+    width: auto;
+    display: block;
+}
+.sendit-header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #50575e;
+    margin: 0;
+    padding: 0 0 0 14px;
+    border-left: 1px solid #dcdcde;
+    line-height: 28px;
+}
+
+.sendit-main-content {
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    border-top: 0;
+}
+
+/* La carte Webhook reprend la largeur du bloc principal : deux colonnes de
+   largeurs différentes donnaient une page visuellement décousue. */
+.sendit-sidebar-content {
+    width: 100%;
+    margin: 20px 0 0 0;
+}
+.sendit-sidebar-content .postbox-container {
+    width: 100%;
+    float: none;
+}
+
+.sendit-form-container {
+    padding: 1px 20px 20px 20px;
+}
+
+.sendit-sidebar-content .postbox {
+    border-radius: 4px;
+}
+.sendit-sidebar-content .postbox h2 {
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 15px;
+}
+.sendit-sidebar-content .postbox .inside {
+    padding: 15px;
+    margin: 0;
+}
+.sendit-sidebar-content .postbox .inside p:first-child {
+    margin-top: 0;
+}
+.sendit-sidebar-content .postbox .inside p:last-child {
+    margin-bottom: 0;
+}
+
+.sendit-webhook-url {
+    width: 100%;
+    background: #f0f0f1;
+    border: 1px solid #ddd;
+    padding: 5px 8px;
+    box-sizing: border-box;
+    font-family: monospace;
+    font-size: 13px;
+    color: #333;
+}
+
+.sendit-input-group {
+    display: flex;
+    width: 100%;
+}
+.sendit-input-group .sendit-webhook-url {
+    border-right: 0;
+    border-radius: 3px 0 0 3px;
+    cursor: default;
+}
+.sendit-input-group .button {
+    border-radius: 0 3px 3px 0;
+    margin: 0;
+    height: 28px;
+    padding: 0 10px;
+    line-height: 26px;
+    box-shadow: none;
+    border-color: #ddd;
+}
+.sendit-input-group .button .dashicons {
+    font-size: 16px;
+    line-height: 26px;
+    color: #007cba;
+}
+.sendit-input-group .button:disabled .dashicons-yes-alt {
+    color: #46b450;
+}
+
+#sendit-sync-message, #sendit-test-message {
+    display: inline-block;
+    font-weight: 600;
+    margin-left: 10px;
+}
+/* Tant qu'aucune action n'a été lancée, la ligne de statut ne doit pas
+   réserver d'espace : elle creusait un vide entre les boutons et « Enregistrer ». */
+#sendit-sync-message:empty, #sendit-test-message:empty {
+    display: none;
+}
+.sendit-action-status {
+    margin: 0;
+}
+.sendit-action-status:has(span:not(:empty)) {
+    margin: 10px 0 0;
+}
+
+/* L'URL du webhook est longue mais pas infinie : au-delà, le champ s'étire
+   sur toute la largeur de l'écran sans rien gagner en lisibilité. */
+.sendit-input-group {
+    max-width: 720px;
+}
+
+/* Rythme vertical : les filets séparent les groupes de réglages, les marges
+   par défaut de WordPress les laissaient flotter loin de leur section. */
+#sendit-settings-page hr {
+    border: 0;
+    border-top: 1px solid #dcdcde;
+    margin: 24px 0 20px;
+}
+#sendit-settings-page h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    padding: 0;
+}
+#sendit-settings-page .submit {
+    margin: 0;
+    padding: 0;
+}
+#sendit-settings-page .form-table th {
+    font-weight: 500;
+    padding-top: 16px;
+    padding-bottom: 16px;
+}
+#sendit-settings-page .form-table td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+#sendit-settings-page .description {
+    color: #646970;
+}
