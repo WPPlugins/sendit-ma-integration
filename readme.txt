@@ -4,9 +4,10 @@ Tags: woocommerce, shipping, delivery, morocco, sendit
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
+Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.1
-Stable tag: 2.2.4
+Stable tag: 2.2.5
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,6 +97,10 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 
 == Changelog ==
 
+= 2.2.5 =
+
+* **WooCommerce is now declared as a required plugin.** The plugin header carries `Requires Plugins: woocommerce`, so WordPress 6.5 and later will not let the plugin be activated before WooCommerce is installed and active, and offers to install it from the activation screen. Previously the activation succeeded and the store owner only discovered the dependency from an admin notice afterwards. Older WordPress versions ignore the header and keep the existing notice, so nothing changes for them.
+
 = 2.2.4 =
 
 * **Settings sanitisation hardened against non-scalar input.** Every `register_setting()` callback now rejects arrays and objects before passing anything to a string function. This matters on WordPress 5.8 and 5.9, which the plugin supports: `sanitize_key()` only gained its own `is_scalar()` guard in WordPress 6.0, so on those versions a crafted nested array in the auto-send status field reached `strtolower()` and caused a fatal error when saving the settings. The pickup-district option no longer uses `intval()` directly, which silently turned an array into district 1.
@@ -168,6 +173,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.5 =
+Declares WooCommerce as a required plugin, so WordPress 6.5 and later prevent activation without it. No functional change for existing stores.
 
 = 2.2.4 =
 Hardens settings sanitisation against malformed input. Recommended for stores on WordPress 5.8 or 5.9, where it prevents a fatal error when saving settings.
