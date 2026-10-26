@@ -15,34 +15,50 @@ class Sendit_API_Handler {
      */
     const API_HOST_URL = 'https://app.sendit.ma';
 
+    /**
+     * Statuts d'un colis qui n'existe plus pour Sendit : un colis dans l'un
+     * de ces états ne compte pas comme « déjà créé » pour la commande.
+     */
+    const DEAD_STATUSES = array( 'CANCELED', 'CANCELLED', 'REJECTED', 'RETURNED', 'DELETED' );
+
     private $base_url = 'https://app.sendit.ma/api/v1';
     private $auth_url = 'https://app.sendit.ma/api/v1/login';
     private $deliveries_url = 'https://app.sendit.ma/api/v1/deliveries';
     private $districts_url = 'https://app.sendit.ma/api/v1/districts';
     private $labels_url = 'https://app.sendit.ma/api/v1/deliveries/getlabels';
 
+    /**
+     * Jeton d'accès Sendit.
+     *
+     * Le jeton mis en cache est rattaché au compte qui l'a obtenu. Avant la
+     * 2.2.6 il ne l'était pas : après un changement de clés, la boutique
+     * continuait jusqu'à 55 minutes à créer ses colis sur l'ANCIEN compte.
+     *
+     * @param array $test_keys Clés non enregistrées à utiliser (test de connexion).
+     * @return string|array Jeton, ou ['error' => true, 'message' => ...].
+     */
     public function get_bearer_token( $test_keys = [] ) {
+        $keys    = ! empty( $test_keys ) ? $test_keys : Sendit_MA_Orders::keys();
+        $account = Sendit_MA_Orders::account_fingerprint( $keys );
         if ( empty( $test_keys ) ) {
-            $token = get_transient( 'sendit_ma_access_token' );
-            if ( $token ) {
-                return $token;
+            $cached = get_transient( 'sendit_ma_access_token' );
+            if ( is_array( $cached ) && isset( $cached['token'], $cached['account'] ) && '' !== $account && hash_equals( (string) $cached['account'], $account ) ) {
+                return $cached['token'];
             }
         }
-        $public_key = ! empty( $test_keys ) ? $test_keys['public_key'] : get_option( 'sendit_public_key' );
-        $secret_key = ! empty( $test_keys ) ? $test_keys['secret_key'] : get_option( 'sendit_secret_key' );
+        $public_key = $keys['public_key'] ?? '';
+        $secret_key = $keys['secret_key'] ?? '';
         if ( empty( $public_key ) || empty( $secret_key ) ) {
-            // MODIFIÉ
             return ['error' => true, 'message' => __( 'Les clés API sont manquantes.', 'sendit-ma-integration' )];
         }
         $response = wp_remote_post( $this->auth_url, array(
             'method'    => 'POST',
             'headers'   => array( 'Content-Type' => 'application/json; charset=utf-8' ),
-            'body'      => json_encode( array( 'public_key' => $public_key, 'secret_key' => $secret_key ) ),
+            'body'      => wp_json_encode( array( 'public_key' => $public_key, 'secret_key' => $secret_key ) ),
             'data_format' => 'body',
             'timeout'   => 15,
         ) );
         if ( is_wp_error( $response ) ) {
-            // MODIFIÉ
             $error_message = __( 'Erreur de connexion WordPress (Timeout ou DNS) : ', 'sendit-ma-integration' ) . $response->get_error_message();
             return ['error' => true, 'message' => $error_message];
         }
@@ -52,14 +68,124 @@ class Sendit_API_Handler {
         if ( $http_code === 200 && isset( $data['data']['token'] ) ) {
             $token = $data['data']['token'];
             if ( empty( $test_keys ) ) {
-                set_transient( 'sendit_ma_access_token', $token, 55 * 60 );
+                set_transient( 'sendit_ma_access_token', array( 'token' => $token, 'account' => $account ), 55 * 60 );
             }
             return $token;
         }
-        // MODIFIÉ
-        $error_message = $data['message'] ?? __( 'Erreur d\'authentification inconnue. Vérifiez vos clés et l\'API.', 'sendit-ma-integration' );
+        $error_message = ( is_array( $data ) && ! empty( $data['message'] ) && is_string( $data['message'] ) )
+            ? $data['message']
+            : __( 'Erreur d\'authentification inconnue. Vérifiez vos clés et l\'API.', 'sendit-ma-integration' );
         /* translators: %s is the HTTP status code returned by the Sendit.ma API. */
         return ['error' => true, 'message' => sprintf( __( 'Échec (HTTP %s): ', 'sendit-ma-integration' ), $http_code ) . $error_message];
+    }
+
+    /**
+     * Appel authentifié à l'API Sendit.
+     *
+     * Un 401/403 sur un jeton en cache signifie le plus souvent que Sendit
+     * l'a invalidé : on en redemande un et on rejoue l'appel une fois. Une
+     * requête refusée pour authentification n'a rien créé, la rejouer est
+     * donc sans risque, y compris pour une création de colis.
+     *
+     * @return array{code: int, data: mixed, error: WP_Error|null, headers: mixed}
+     */
+    private function request( $method, $url, $body = null, $timeout = 15 ) {
+        $result = array( 'code' => 0, 'data' => null, 'error' => null, 'headers' => array() );
+        for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+            $token = $this->get_bearer_token();
+            if ( is_array( $token ) ) {
+                $result['error'] = new WP_Error( 'token_error', $token['message'] );
+                return $result;
+            }
+            $args = array(
+                'method'  => $method,
+                'headers' => array(
+                    'Authorization' => 'Bearer ' . $token,
+                    'Accept'        => 'application/json',
+                ),
+                'timeout' => $timeout,
+            );
+            if ( null !== $body ) {
+                $args['headers']['Content-Type'] = 'application/json';
+                $args['body']                    = wp_json_encode( $body );
+            }
+            $response = wp_remote_request( $url, $args );
+            if ( is_wp_error( $response ) ) {
+                $result['error'] = $response;
+                return $result;
+            }
+            $result['code']    = (int) wp_remote_retrieve_response_code( $response );
+            $result['data']    = json_decode( wp_remote_retrieve_body( $response ), true );
+            $result['headers'] = wp_remote_retrieve_headers( $response );
+            if ( 0 === $attempt && in_array( $result['code'], array( 401, 403 ), true ) ) {
+                delete_transient( 'sendit_ma_access_token' );
+                continue;
+            }
+            return $result;
+        }
+        return $result;
+    }
+
+    /**
+     * Construit une erreur d'API lisible par le marchand.
+     *
+     * Le message et les erreurs de validation renvoyés par Sendit sont gardés
+     * (ce sont eux qui disent quoi corriger : « Le champ téléphone est
+     * obligatoire. »). Le corps brut ne l'est plus : sur une panne, c'était
+     * une page HTML entière qui finissait dans les notes de commande.
+     */
+    private static function api_error( $code, $http_code, $data, $fallback, $extra = array() ) {
+        $message = ( is_array( $data ) && ! empty( $data['message'] ) && is_string( $data['message'] ) ) ? $data['message'] : $fallback;
+        $details = array();
+        if ( is_array( $data ) && ! empty( $data['errors'] ) && is_array( $data['errors'] ) ) {
+            array_walk_recursive( $data['errors'], function ( $value ) use ( &$details ) {
+                if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+                    $details[] = trim( (string) $value );
+                }
+            } );
+        }
+        /* translators: %s is the HTTP status code returned by the Sendit.ma API. */
+        $text = sprintf( __( 'Échec (HTTP %s): ', 'sendit-ma-integration' ), $http_code ) . $message;
+        if ( $details ) {
+            $text .= __( ' Détails: ', 'sendit-ma-integration' ) . implode( ' ', array_unique( $details ) );
+        }
+        $text = wp_strip_all_tags( $text );
+        if ( strlen( $text ) > 500 ) {
+            $text = substr( $text, 0, 500 ) . '…';
+        }
+        return new WP_Error( $code, $text, array_merge( array( 'http_status' => (int) $http_code ), $extra ) );
+    }
+
+    /**
+     * Lignes d'une réponse de liste Sendit.
+     *
+     * GET /deliveries mélange les lignes (clés 0, 1, 2…) avec des clés
+     * annexes comme « packaging_fee » : seules les entrées numériques qui
+     * sont des tableaux sont des colis.
+     */
+    private static function rows( $data ) {
+        $list = ( is_array( $data ) && isset( $data['data'] ) && is_array( $data['data'] ) ) ? $data['data'] : array();
+        if ( isset( $list['data'] ) && is_array( $list['data'] ) ) {
+            $list = $list['data'];
+        }
+        $rows = array();
+        foreach ( $list as $key => $row ) {
+            if ( is_int( $key ) && is_array( $row ) ) {
+                $rows[] = $row;
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Statut d'un colis, quelle que soit sa forme (chaîne ou objet).
+     */
+    public static function delivery_status( $delivery ) {
+        $status = is_array( $delivery ) ? ( $delivery['status'] ?? '' ) : '';
+        if ( is_array( $status ) ) {
+            $status = $status['code'] ?? '';
+        }
+        return is_string( $status ) ? strtoupper( trim( $status ) ) : '';
     }
 
     /**
@@ -77,10 +203,10 @@ class Sendit_API_Handler {
         $token = $token_result;
         $current_page = 1;
         $last_page = 1;
-        
+
         $all_districts = [];
         $pickup_districts = [];
-        $districts_prices = []; 
+        $districts_prices = [];
 
         do {
             $url = add_query_arg( 'page', $current_page, $this->districts_url );
@@ -95,13 +221,16 @@ class Sendit_API_Handler {
             }
             $body = wp_remote_retrieve_body( $response );
             $data = json_decode( $body, true );
-            if ( ! isset( $data['data'] ) ) {
+            if ( ! isset( $data['data'] ) || ! is_array( $data['data'] ) ) {
                 sendit_ma_log( 'Sync: Invalid API response - no data field found' );
                 return ['error' => true, 'message' => __( 'Réponse API invalide - aucune donnée trouvée.', 'sendit-ma-integration' )];
             }
-            $last_page = $data['last_page'] ?? $current_page;
-            
+            $last_page = (int) ( $data['last_page'] ?? $current_page );
+
             foreach ( $data['data'] as $district ) {
+                if ( ! is_array( $district ) || empty( $district['id'] ) || ! isset( $district['name'] ) ) {
+                    continue;
+                }
                 $all_districts[ $district['id'] ] = $district['name'];
                 $districts_prices[ $district['id'] ] = $district['price'] ?? 0;
                 if ( isset($district['pickup_district']) && $district['pickup_district'] == 1 ) {
@@ -109,8 +238,8 @@ class Sendit_API_Handler {
                 }
             }
             $current_page++;
-        } while ( $current_page <= $last_page );
-        
+        } while ( $current_page <= $last_page && $current_page <= 50 );
+
         if ( ! empty( $all_districts ) ) {
             self::save_list_option( 'sendit_ma_all_districts_list', $all_districts );
             self::save_list_option( 'sendit_ma_pickup_districts_list', $pickup_districts );
@@ -160,116 +289,172 @@ class Sendit_API_Handler {
         }
     }
 
-    public function create_delivery( $order ) {
-        $token_result = $this->get_bearer_token();
-        if ( is_array($token_result) ) {
-            return new WP_Error('token_error', $token_result['message']);
+    /**
+     * Prépare la demande de création de colis, sans rien envoyer.
+     *
+     * Toutes les vérifications qui ne demandent pas Sendit sont faites ici,
+     * pour refuser tout de suite et clairement ce que l'API refuserait de
+     * toute façon (ou, pire, accepterait à tort).
+     *
+     * @return array|WP_Error
+     */
+    public function build_delivery_payload( $order ) {
+        $districts = Sendit_MA_Orders::districts();
+        if ( empty( $districts ) ) {
+            return new WP_Error( 'districts_missing', __( 'La liste des villes Sendit n\'est pas synchronisée. Enregistrez vos clés API dans WooCommerce → Sendit.ma.', 'sendit-ma-integration' ) );
         }
-        $token = $token_result;
 
-        $billing_address = $order->get_address( 'billing' );
-        $customer_name = $billing_address['first_name'] . ' ' . $billing_address['last_name'];
-        $customer_phone = self::sanitize_phone_number( $billing_address['phone'] );
-        $customer_address = $billing_address['address_1'] . ', ' . $order->get_billing_city();
-        $pickup_district_id = get_option( 'sendit_default_pickup_district_id' ); 
-        $delivery_district_id = $order->get_meta( '_sendit_district_id' );
+        $allowed = Sendit_MA_Orders::can_send( $order );
+        if ( is_wp_error( $allowed ) ) {
+            return $allowed;
+        }
+        $destination = Sendit_MA_Orders::destination( $order );
 
-        // NOUVEAU : Fallback si la méta n'a pas été enregistrée par le checkout
-        // (checkout Block, commande créée depuis l'admin, import, API REST, etc.).
-        // On essaie de résoudre l'ID du district depuis billing_city :
-        //   1) si billing_city est numérique et correspond à un district connu -> on l'utilise ;
-        //   2) sinon on cherche une correspondance par nom (exacte, puis partielle).
+        // Sendit encaisse en dirhams. Une commande en euros enverrait « 50 »
+        // et Sendit réclamerait 50 MAD au client. Un montant saisi à la main
+        // sur la commande est, lui, en MAD.
+        $currency = strtoupper( (string) $order->get_currency() );
+        if ( '' !== $currency && 'MAD' !== $currency && ! is_numeric( $order->get_meta( '_sendit_ma_cod_amount', true ) ) ) {
+            return new WP_Error( 'sendit_currency', sprintf(
+                /* translators: %s: order currency code, e.g. EUR. */
+                __( 'La commande est en %s, alors que Sendit encaisse en dirhams (MAD). Indiquez le montant à encaisser en MAD dans le panneau Sendit de la commande.', 'sendit-ma-integration' ),
+                $currency
+            ) );
+        }
+
+        $delivery_district_id = Sendit_MA_Orders::order_district( $order );
         if ( empty( $delivery_district_id ) ) {
-            $billing_city  = (string) $order->get_billing_city();
-            $all_districts = get_option( 'sendit_ma_all_districts_list', array() );
-
-            if ( is_numeric( $billing_city ) && isset( $all_districts[ intval( $billing_city ) ] ) ) {
-                $delivery_district_id = intval( $billing_city );
-                $order->update_meta_data( '_sendit_district_id', $delivery_district_id );
-                $order->set_billing_city( $all_districts[ $delivery_district_id ] );
-                $order->save();
-            } elseif ( ! empty( $all_districts ) && $billing_city !== '' ) {
-                $needle   = mb_strtolower( trim( $billing_city ) );
-                $found_id = 0;
-                // Recherche exacte (insensible à la casse).
-                foreach ( $all_districts as $id => $name ) {
-                    if ( mb_strtolower( $name ) === $needle ) {
-                        $found_id = intval( $id );
-                        break;
-                    }
-                }
-                // Recherche partielle si rien trouvé.
-                if ( ! $found_id ) {
-                    foreach ( $all_districts as $id => $name ) {
-                        if ( stripos( $name, $billing_city ) !== false ) {
-                            $found_id = intval( $id );
-                            break;
-                        }
-                    }
-                }
-                if ( $found_id ) {
-                    $delivery_district_id = $found_id;
-                    $order->update_meta_data( '_sendit_district_id', $delivery_district_id );
-                    $order->save();
-                }
-            }
+            return new WP_Error( 'delivery_id_missing', sprintf(
+                /* translators: %s: the delivery city written on the order. */
+                __( 'Ville de livraison « %s » introuvable ou ambiguë dans la liste Sendit. Choisissez le district dans le panneau Sendit de la commande.', 'sendit-ma-integration' ),
+                '' !== $destination['city'] ? $destination['city'] : '—'
+            ) );
         }
 
-        if ( empty( $delivery_district_id ) ) {
-            // MODIFIÉ
-            return new WP_Error('delivery_id_missing', __( 'ID de district de livraison non trouvé. Vérifiez que la ville de facturation correspond à un district Sendit synchronisé.', 'sendit-ma-integration' ));
-        }
+        $pickup_district_id = absint( get_option( 'sendit_default_pickup_district_id' ) );
         if ( empty( $pickup_district_id ) ) {
-            // MODIFIÉ
-            return new WP_Error('pickup_id_missing', __( 'ID de district de ramassage introuvable.', 'sendit-ma-integration' ));
+            return new WP_Error( 'pickup_id_missing', __( 'ID de district de ramassage introuvable.', 'sendit-ma-integration' ) );
         }
-        
-        $amount = $order->get_total();
 
-        $allow_try_value  = self::resolve_order_flag( $order, '_sendit_ma_allow_try_order',  'sendit_ma_default_allow_try' );
-        $allow_open_value = self::resolve_order_flag( $order, '_sendit_ma_allow_open_order', 'sendit_ma_default_allow_open' );
+        $customer_phone = Sendit_MA_Orders::phone( $destination['phone'] );
+        if ( '' === $customer_phone ) {
+            return new WP_Error( 'sendit_phone', sprintf(
+                /* translators: %s: the phone number written on the order. */
+                __( 'Numéro de téléphone marocain manquant ou invalide (« %s »). Corrigez-le dans l\'adresse de la commande.', 'sendit-ma-integration' ),
+                '' !== $destination['phone'] ? $destination['phone'] : '—'
+            ) );
+        }
+
+        $city = '' !== $destination['city'] ? $destination['city'] : $districts[ $delivery_district_id ];
+        $street = trim( $destination['address_1'] . ( '' !== $destination['address_2'] ? ' ' . $destination['address_2'] : '' ) );
+        $customer_address = '' !== $street ? $street . ', ' . $city : $city;
+
         $store_name = get_bloginfo('name');
-        // MODIFIÉ
-        $comment_note = __( 'Commande ', 'sendit-ma-integration' ) . $store_name . "\n#" . $order->get_order_number(); 
+        $comment_note = __( 'Commande ', 'sendit-ma-integration' ) . $store_name . "\n#" . $order->get_order_number();
 
-        $payload = array(
-            'reference'          => $order->get_order_number(),
-            'name'               => $customer_name,
-            'amount'             => floatval( $amount ),
+        return array(
+            'reference'          => (string) $order->get_order_number(),
+            'name'               => $destination['name'],
+            'amount'             => Sendit_MA_Orders::collection_amount( $order ),
             'phone'              => $customer_phone,
             'address'            => $customer_address,
-            'pickup_district_id' => intval( $pickup_district_id ),
-            'district_id'        => intval( $delivery_district_id ),
+            'pickup_district_id' => $pickup_district_id,
+            'district_id'        => (int) $delivery_district_id,
             'comment'            => $comment_note,
-            'allow_try'          => $allow_try_value,
-            'allow_open'         => $allow_open_value,
+            'allow_try'          => self::resolve_order_flag( $order, '_sendit_ma_allow_try_order',  'sendit_ma_default_allow_try' ),
+            'allow_open'         => self::resolve_order_flag( $order, '_sendit_ma_allow_open_order', 'sendit_ma_default_allow_open' ),
             'products'           => $this->get_order_products_string( $order ),
         );
+    }
 
-        $response = wp_remote_post( $this->deliveries_url, array(
-            'method'    => 'POST',
-            'headers'   => array( 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $token ),
-            'body'      => json_encode( $payload ),
-            'timeout'   => 15,
-        ) );
-
-        if ( is_wp_error( $response ) ) {
-            return $response;
+    /**
+     * Crée le colis chez Sendit.
+     *
+     * L'issue est classée, parce que la suite en dépend :
+     *  - succès : les données du colis (dont son code) ;
+     *  - « sendit_uncertain » : délai dépassé, erreur réseau ou serveur. Le
+     *    colis a PEUT-ÊTRE été créé ; il ne faut surtout pas en recréer un
+     *    sans avoir vérifié chez Sendit ;
+     *  - « sendit_rate_limited » : Sendit a refusé de traiter la demande pour
+     *    l'instant (HTTP 429), rien n'a été créé ;
+     *  - toute autre erreur : refus définitif, rien n'a été créé.
+     *
+     * @param WC_Order   $order   Commande.
+     * @param array|null $payload Demande déjà préparée par build_delivery_payload().
+     * @return array|WP_Error
+     */
+    public function create_delivery( $order, $payload = null ) {
+        if ( null === $payload ) {
+            $payload = $this->build_delivery_payload( $order );
+        }
+        if ( is_wp_error( $payload ) ) {
+            return $payload;
         }
 
-        $body = wp_remote_retrieve_body( $response );
-        $data = json_decode( $body, true );
-        $http_code = wp_remote_retrieve_response_code( $response );
+        $result = $this->request( 'POST', $this->deliveries_url, $payload );
+        $data   = $result['data'];
 
-        if ( $http_code === 200 && isset($data['success']) && $data['success'] === true ) {
-            return $data['data']; 
-        } else {
-            // MODIFIÉ
-            $error_message = $data['message'] ?? __( 'Erreur inconnue.', 'sendit-ma-integration' );
-            $error_details = (isset($data['errors'])) ? json_encode($data['errors']) : $body;
-            /* translators: %s is the HTTP status code returned by the Sendit.ma API. */
-            return new WP_Error('api_fail', sprintf( __( 'Échec (HTTP %s): ', 'sendit-ma-integration' ), $http_code ) . $error_message . __( ' Détails: ', 'sendit-ma-integration' ) . $error_details);
+        if ( $result['error'] ) {
+            if ( 'token_error' === $result['error']->get_error_code() ) {
+                return $result['error'];
+            }
+            return new WP_Error( 'sendit_uncertain', __( 'Pas de réponse de Sendit : ', 'sendit-ma-integration' ) . $result['error']->get_error_message() );
         }
+        if ( 200 === $result['code'] && is_array( $data ) && ! empty( $data['success'] ) && ! empty( $data['data']['code'] ) && is_string( $data['data']['code'] ) ) {
+            return $data['data'];
+        }
+        if ( 429 === $result['code'] ) {
+            $retry_after = is_object( $result['headers'] ) || is_array( $result['headers'] ) ? (int) ( $result['headers']['retry-after'] ?? 0 ) : 0;
+            return self::api_error( 'sendit_rate_limited', 429, $data, __( 'Trop de demandes envoyées à Sendit, réessayez dans quelques minutes.', 'sendit-ma-integration' ), array( 'retry_after' => $retry_after ) );
+        }
+        $refused = 200 === $result['code'] && is_array( $data ) && isset( $data['success'] ) && false === $data['success'];
+        if ( ! $refused && ( 0 === $result['code'] || $result['code'] >= 500 || 200 === $result['code'] ) ) {
+            // 200 sans code de colis : la demande a été acceptée mais on ne
+            // sait pas ce qu'elle a produit.
+            return self::api_error( 'sendit_uncertain', $result['code'], $data, __( 'Réponse inattendue de Sendit.', 'sendit-ma-integration' ) );
+        }
+        return self::api_error( 'api_fail', $result['code'], $data, __( 'Erreur inconnue.', 'sendit-ma-integration' ) );
+    }
+
+    /**
+     * Cherche chez Sendit un colis déjà créé pour cette commande.
+     *
+     * La recherche de Sendit porte sur le code, le nom et le téléphone, pas
+     * sur la référence : on cherche donc par téléphone, et on ne retient que
+     * la ligne dont la référence est EXACTEMENT celle de la commande. Un colis
+     * annulé ou retourné ne compte pas.
+     *
+     * @return array{delivery: array|null, complete: bool} « complete » vaut
+     *         false si la recherche n'a pas pu aller au bout : l'absence de
+     *         résultat ne prouve alors rien.
+     */
+    public function find_delivery_by_reference( $reference, $phone ) {
+        $reference = trim( (string) $reference );
+        $phone     = Sendit_MA_Orders::phone( $phone );
+        if ( '' === $reference || '' === $phone ) {
+            return array( 'delivery' => null, 'complete' => false );
+        }
+        for ( $page = 1; $page <= 3; $page++ ) {
+            $result = $this->request( 'GET', add_query_arg( array( 'querystring' => $phone, 'page' => $page ), $this->deliveries_url ) );
+            if ( $result['error'] || 200 !== $result['code'] || ! is_array( $result['data'] ) ) {
+                return array( 'delivery' => null, 'complete' => false );
+            }
+            foreach ( self::rows( $result['data'] ) as $row ) {
+                if ( empty( $row['code'] ) || ! isset( $row['reference'] ) || trim( (string) $row['reference'] ) !== $reference ) {
+                    continue;
+                }
+                if ( in_array( self::delivery_status( $row ), self::DEAD_STATUSES, true ) ) {
+                    continue;
+                }
+                return array( 'delivery' => $row, 'complete' => true );
+            }
+            $last_page = (int) ( $result['data']['last_page'] ?? 1 );
+            if ( $page >= $last_page ) {
+                return array( 'delivery' => null, 'complete' => true );
+            }
+        }
+        // Plus de 3 pages de colis pour ce numéro : on ne conclut rien.
+        return array( 'delivery' => null, 'complete' => false );
     }
 
     /**
@@ -304,31 +489,19 @@ class Sendit_API_Handler {
      * @return array|WP_Error
      */
     public function get_delivery( $code ) {
-        $code = sanitize_text_field( $code );
+        $code = is_scalar( $code ) ? sanitize_text_field( (string) $code ) : '';
         if ( empty( $code ) ) {
             return new WP_Error( 'no_code', __( 'Code de colis manquant.', 'sendit-ma-integration' ) );
         }
-        $token_result = $this->get_bearer_token();
-        if ( is_array( $token_result ) ) {
-            return new WP_Error( 'token_error', $token_result['message'] );
+        $result = $this->request( 'GET', $this->deliveries_url . '/' . rawurlencode( $code ) );
+        if ( $result['error'] ) {
+            return $result['error'];
         }
-        $token = $token_result;
-        $response = wp_remote_get( $this->deliveries_url . '/' . rawurlencode( $code ), array(
-            'headers' => array( 'Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json' ),
-            'timeout' => 15,
-        ) );
-        if ( is_wp_error( $response ) ) {
-            return $response;
-        }
-        $body = wp_remote_retrieve_body( $response );
-        $data = json_decode( $body, true );
-        $http_code = wp_remote_retrieve_response_code( $response );
-        if ( $http_code === 200 && isset( $data['success'] ) && $data['success'] === true && isset( $data['data'] ) ) {
+        $data = $result['data'];
+        if ( 200 === $result['code'] && is_array( $data ) && ! empty( $data['success'] ) && isset( $data['data'] ) && is_array( $data['data'] ) ) {
             return $data['data'];
         }
-        $error_message = $data['message'] ?? __( 'Erreur inconnue lors de la récupération du colis.', 'sendit-ma-integration' );
-        /* translators: %s is the HTTP status code returned by the Sendit.ma API. */
-        return new WP_Error( 'api_fail', sprintf( __( 'Échec (HTTP %s): ', 'sendit-ma-integration' ), $http_code ) . $error_message );
+        return self::api_error( 'api_fail', $result['code'], $data, __( 'Erreur inconnue lors de la récupération du colis.', 'sendit-ma-integration' ) );
     }
 
     /**
@@ -351,11 +524,6 @@ class Sendit_API_Handler {
         if ( is_wp_error( $current ) ) {
             return $current;
         }
-        $token_result = $this->get_bearer_token();
-        if ( is_array( $token_result ) ) {
-            return new WP_Error( 'token_error', $token_result['message'] );
-        }
-        $token = $token_result;
 
         $district_id = $current['district']['id'] ?? null;
         $payload = array(
@@ -372,48 +540,17 @@ class Sendit_API_Handler {
         // Filtrer les clés nulles pour ne pas envoyer "district_id": null
         $payload = array_filter( $payload, function( $v ) { return $v !== null; } );
 
-        $response = wp_remote_request( $this->deliveries_url . '/' . rawurlencode( $code ), array(
-            'method'  => 'PUT',
-            'headers' => array(
-                'Content-Type'  => 'application/json',
-                'Authorization' => 'Bearer ' . $token,
-                'Accept'        => 'application/json',
-            ),
-            'body'    => json_encode( $payload ),
-            'timeout' => 15,
-        ) );
-        if ( is_wp_error( $response ) ) {
-            return $response;
+        $result = $this->request( 'PUT', $this->deliveries_url . '/' . rawurlencode( $code ), $payload );
+        if ( $result['error'] ) {
+            return $result['error'];
         }
-        $body = wp_remote_retrieve_body( $response );
-        $data = json_decode( $body, true );
-        $http_code = wp_remote_retrieve_response_code( $response );
-        if ( $http_code === 200 && isset( $data['success'] ) && $data['success'] === true ) {
+        $data = $result['data'];
+        if ( 200 === $result['code'] && is_array( $data ) && ! empty( $data['success'] ) ) {
             return $data['data'] ?? array();
         }
-        $error_message = $data['message'] ?? __( 'Erreur inconnue lors de la mise à jour du colis.', 'sendit-ma-integration' );
-        $error_details = ( isset( $data['errors'] ) ) ? json_encode( $data['errors'] ) : $body;
-        /* translators: %s is the HTTP status code returned by the Sendit.ma API. */
-        return new WP_Error( 'api_fail', sprintf( __( 'Échec (HTTP %s): ', 'sendit-ma-integration' ), $http_code ) . $error_message . __( ' Détails: ', 'sendit-ma-integration' ) . $error_details );
+        return self::api_error( 'api_fail', $result['code'], $data, __( 'Erreur inconnue lors de la mise à jour du colis.', 'sendit-ma-integration' ) );
     }
 
-    private static function sanitize_phone_number( $phone ) {
-        $clean_phone = preg_replace( '/[^0-9]/', '', $phone );
-        if ( (substr( $clean_phone, 0, 3 ) === '212' ) && strlen( $clean_phone ) === 12 ) {
-            $final_phone = '0' . substr( $clean_phone, 3 );
-        }
-        elseif ( substr( $clean_phone, 0, 1 ) === '0' && strlen( $clean_phone ) === 10 ) {
-            $final_phone = $clean_phone;
-        } 
-        elseif ( ( substr( $clean_phone, 0, 1 ) === '6' || substr( $clean_phone, 0, 1 ) === '7' ) && strlen( $clean_phone ) === 9 ) {
-             $final_phone = '0' . $clean_phone;
-        }
-        else {
-            $final_phone = $clean_phone;
-        }
-        return ( strlen( $final_phone ) === 10 ) ? $final_phone : $clean_phone;
-    }
-    
     /**
      * Construit la chaîne "products" envoyée à Sendit pour la commande.
      *
@@ -423,6 +560,11 @@ class Sendit_API_Handler {
      * Exemples :
      *   "T-shirt Logo (Taille: M, Couleur: Noir) x2"
      *   "T-shirt Logo (Taille: M) x2 | Casquette x1"
+     *
+     * Décrit ce qui est réellement dans le colis : le nom tel qu'il a été
+     * acheté (et non le nom actuel du produit, qui a pu changer depuis), la
+     * quantité moins ce qui a été remboursé, et sans les articles virtuels
+     * (carte cadeau, téléchargement) qui ne voyagent pas.
      *
      * Gère :
      *  - les variations (taille, couleur, etc.) via get_formatted_meta_data() ;
@@ -434,15 +576,32 @@ class Sendit_API_Handler {
     private function get_order_products_string( $order ) {
         $products_array = array();
 
-        foreach ( $order->get_items() as $item ) {
+        foreach ( $order->get_items() as $item_id => $item ) {
+            $qty = (float) $item->get_quantity() + (float) $order->get_qty_refunded_for_item( $item_id );
+            if ( $qty <= 0 ) {
+                continue;
+            }
             $product = $item->get_product();
-            $name    = $product ? $product->get_name() : $item->get_name();
-            $name    = $this->clean_product_token( $name );
+            if ( $product && ! $product->needs_shipping() ) {
+                continue;
+            }
+
+            // Une variation porte déjà ses attributs dans son nom
+            // (« T-shirt - M ») ET dans ses métas : on garde le nom du parent
+            // pour ne pas les écrire deux fois.
+            $name = $item->get_name();
+            if ( $product && $product->is_type( 'variation' ) ) {
+                $parent = wc_get_product( $product->get_parent_id() );
+                if ( $parent && 0 === strpos( $name, $parent->get_name() ) ) {
+                    $name = $parent->get_name();
+                }
+            }
+            $name = $this->clean_product_token( $name );
             if ( '' === $name ) {
                 continue;
             }
 
-            $qty = max( 1, intval( $item->get_quantity() ) );
+            $qty = max( 1, (int) round( $qty ) );
 
             // Récupère les attributs visibles (ex. Taille, Couleur) + métas
             // personnalisées exposées par d'autres extensions.
@@ -483,34 +642,21 @@ class Sendit_API_Handler {
         $value = str_replace( array( '|', ';', ':' ), array( '/', ',', ' -' ), $value );
         return trim( $value );
     }
-    
+
     public function get_labels_pdf_url( $reference_codes = [] ) {
         if ( empty( $reference_codes ) ) {
-            // MODIFIÉ
             return new WP_Error('no_codes', __( 'Aucune référence à imprimer.', 'sendit-ma-integration' ));
         }
-        $token_result = $this->get_bearer_token();
-        if ( is_array($token_result) ) {
-            return new WP_Error('token_error', $token_result['message']);
-        }
-        $token = $token_result;
-        $codes_string = implode(',', $reference_codes);
         $payload = array(
-            'codesToPrint' => $codes_string,
-            'printFormat' => 1
+            'codesToPrint' => implode( ',', $reference_codes ),
+            'printFormat'  => 1,
         );
-        $response = wp_remote_post( $this->labels_url, array(
-            'method'    => 'POST',
-            'headers'   => array( 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $token ),
-            'body'      => json_encode( $payload ),
-            'timeout'   => 20,
-        ) );
-        if ( is_wp_error( $response ) ) {
-            return $response;
+        $result = $this->request( 'POST', $this->labels_url, $payload, 20 );
+        if ( $result['error'] ) {
+            return $result['error'];
         }
-        $body = wp_remote_retrieve_body( $response );
-        $data = json_decode( $body, true );
-        $http_code = wp_remote_retrieve_response_code( $response );
+        $data      = $result['data'];
+        $http_code = $result['code'];
 
         // Sendit renvoie l'URL du PDF dans une clé qui peut varier selon les
         // versions de l'API (data.fileUrl, data.url, data.file_url, data.pdf,
@@ -526,40 +672,34 @@ class Sendit_API_Handler {
                     $candidates[] = $data['data']['pdf']      ?? null;
                     $candidates[] = $data['data']['link']     ?? null;
                     $candidates[] = $data['data']['path']     ?? null;
-                    // Parfois data EST directement une chaîne URL.
-                    if ( is_string( $data['data'] ) ) {
-                        $candidates[] = $data['data'];
-                    }
+                }
+                // Parfois data EST directement une chaîne URL.
+                if ( isset( $data['data'] ) && is_string( $data['data'] ) ) {
+                    $candidates[] = $data['data'];
                 }
                 $candidates[] = $data['fileUrl']  ?? null;
                 $candidates[] = $data['file_url'] ?? null;
                 $candidates[] = $data['url']      ?? null;
             }
             foreach ( $candidates as $candidate ) {
-                if ( is_string( $candidate ) && filter_var( $candidate, FILTER_VALIDATE_URL ) ) {
+                if ( is_string( $candidate ) && filter_var( $candidate, FILTER_VALIDATE_URL ) && self::is_sendit_url( $candidate ) ) {
                     return $candidate;
                 }
             }
         }
 
-        // Fallback : message d'erreur enrichi avec un extrait du corps brut pour
-        // faciliter le debug côté admin.
-        $error_message = '';
-        if ( is_array( $data ) ) {
-            $error_message = $data['message'] ?? '';
-        }
-        if ( '' === $error_message ) {
-            $snippet = is_string( $body ) ? trim( wp_strip_all_tags( $body ) ) : '';
-            if ( strlen( $snippet ) > 300 ) {
-                $snippet = substr( $snippet, 0, 300 ) . '…';
-            }
-            $error_message = $snippet !== ''
-                /* translators: %s is a short excerpt of the unexpected API response. */
-                ? sprintf( __( 'Réponse inattendue de Sendit : %s', 'sendit-ma-integration' ), $snippet )
-                : __( 'Erreur inconnue lors de la génération des étiquettes.', 'sendit-ma-integration' );
-        }
-        /* translators: %s is the HTTP status code returned by the Sendit.ma API. */
-        return new WP_Error( 'api_error', sprintf( __( 'Échec (HTTP %s): ', 'sendit-ma-integration' ), $http_code ) . $error_message );
+        return self::api_error( 'api_error', $http_code, $data, __( 'Erreur inconnue lors de la génération des étiquettes.', 'sendit-ma-integration' ) );
     }
-    
+
+    /**
+     * L'URL pointe-t-elle bien vers Sendit (HTTPS, hôte de l'API) ?
+     */
+    public static function is_sendit_url( $url ) {
+        $parts    = wp_parse_url( (string) $url );
+        $expected = wp_parse_url( self::API_HOST_URL, PHP_URL_HOST );
+        return is_array( $parts )
+            && 'https' === strtolower( (string) ( $parts['scheme'] ?? '' ) )
+            && strtolower( (string) ( $parts['host'] ?? '' ) ) === strtolower( (string) $expected );
+    }
+
 } // FIN DE LA CLASSE

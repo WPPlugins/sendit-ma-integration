@@ -6,8 +6,8 @@ Tested up to: 7.1
 Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
-WC tested up to: 11.1
-Stable tag: 2.2.5
+WC tested up to: 11.2
+Stable tag: 2.2.6
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,9 +21,10 @@ The plugin interface is in French, the working language of the merchants it serv
 
 **Main features**
 
-* **Parcel creation** — send an order to Sendit from the order screen, as a bulk action, or automatically when an order reaches a status you choose.
-* **Dynamic shipping rates** — the rate comes from the Sendit district the customer selects at checkout. Enable it globally or product by product.
-* **City / district selector** — replaces the "City" field with a searchable list of Sendit districts. Works with both the classic checkout **and** the block checkout (WooCommerce 8.9+).
+* **Parcel creation** — send an order to Sendit from the order screen, as a bulk action, or automatically (in the background) when an order reaches a status you choose. The parcel goes to the order's delivery address.
+* **No duplicate parcels** — simultaneous sends of the same order are blocked, and a send that got no answer from Sendit is checked at Sendit before anything is created again.
+* **Dynamic shipping rates** — the rate comes from the Sendit district the customer selects at checkout. Enable it globally or product by product. Free shipping, store pickup and an optional "free above X MAD" threshold on the Sendit rate are supported.
+* **City / district selector** — replaces the "City" field with a searchable list of Sendit districts, for Moroccan addresses only. Works with both the classic checkout **and** the block checkout (WooCommerce 8.9+).
 * **PDF labels** — download the label for one order, or generate a combined PDF for a selection of orders.
 * **Automatic status tracking** — the Sendit webhook adds a timestamped note at each step and moves the order to "Completed", "Cancelled", "Failed" or "On hold" depending on the delivery outcome.
 * **Parcel options** — "allow try on" and "allow opening" can be set globally, per order, or in bulk, and are synced to Sendit.
@@ -38,7 +39,8 @@ This plugin is a connector: it only works with a **Sendit.ma** account. Sendit.m
 
 * `https://app.sendit.ma/api/v1/login` — when you save the settings and when you test the connection: your API keys, in exchange for a session token.
 * `https://app.sendit.ma/api/v1/districts` — when you save API keys, once a week, and whenever you force a sync: no customer data, only a request for the list of cities and rates.
-* `https://app.sendit.ma/api/v1/deliveries` — when a parcel is created, triggered by you or by the order status you configured: the customer's name, phone number and address, the order reference, the items and quantities, the amount to collect, and the parcel options.
+* `https://app.sendit.ma/api/v1/deliveries` — when a parcel is created, triggered by you or by the order status you configured: the recipient's name, phone number and delivery address, the order reference, the items and quantities, the amount to collect, and the parcel options. If a creation gets no answer, the next attempt first searches this endpoint by the recipient's phone number to find a parcel that may already exist.
+* `https://app.sendit.ma/api/v1/deliveries/{code}` — when you change the parcel options of a sent order, or attach an existing parcel to an order by its code: the parcel code and the options.
 * `https://app.sendit.ma/api/v1/deliveries/getlabels` — when you download a label: the code of the parcel concerned.
 
 Nothing is transmitted until you enter your API keys. The plugin sends data to no other recipient, loads no external resources, and collects no usage statistics.
@@ -84,6 +86,26 @@ The webhook URL must be saved in your Sendit.ma account exactly as shown, **incl
 
 Yes, from the **Sendit.ma Delivery Options** panel on the order screen, as long as the parcel has not been created yet.
 
+= Can I offer free delivery? =
+
+Yes, two ways. Add WooCommerce's "Free shipping" method to your Morocco shipping zone (with a minimum amount or a coupon): when it is available it replaces the paid Sendit rate, and the order is still sent to Sendit. Or set "Free delivery from (MAD)" in the settings of the Sendit.ma Shipping method itself. Store pickup is always offered alongside Sendit, and **WooCommerce → Sendit.ma → Other shipping methods** lets you show your other carriers too.
+
+= A send got no answer from Sendit. Can I send it again? =
+
+Yes. The plugin remembers the unanswered attempt, and the next send first looks for the parcel at Sendit: if it exists, it is attached to the order, otherwise a new one is created. If the parcel was created from your Sendit account, enter its code under "Attach an existing parcel" in the order's Sendit panel.
+
+= How much does Sendit collect on delivery? =
+
+The order total minus refunds, or nothing for an order already paid online (bank transfer received, card). When in doubt the plugin collects. You can type a different amount in the order's Sendit panel before sending it, for a deposit for example. Orders in a currency other than MAD need that amount, since Sendit collects in dirhams.
+
+= Can I keep my API keys out of the database? =
+
+Yes. Define `SENDIT_MA_PUBLIC_KEY` and `SENDIT_MA_SECRET_KEY` in `wp-config.php`; they take precedence over the settings page. The secret key you save in the settings is never displayed again: leave the field empty to keep it.
+
+= What happens to my checkout if I turn Sendit off? =
+
+Choosing "Disable Sendit" in the settings, or deactivating the plugin, gives you back WooCommerce's own checkout fields. Customer addresses keep their city name.
+
 = Is the plugin free? =
 
 Yes. The plugin is free and no feature is gated. You need an active Sendit.ma account, and Sendit bills the physical deliveries separately at its published rates.
@@ -96,6 +118,24 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 4. The Sendit panel on an order: editable district, parcel code, last known status and options.
 
 == Changelog ==
+
+= 2.2.6 =
+
+Delivery address, duplicate parcels, free shipping and checkout fixes, from issues reported by a merchant and reproduced on a test store.
+
+* **Parcels now go to the delivery address.** When an order had a separate shipping address, the parcel was created with the billing name, phone, address and city. The plugin now uses the shipping address (falling back to the billing phone only when no delivery phone was given), on both checkouts. The classic checkout also gets a district selector for the shipping address.
+* **No more duplicate parcels.** Each order is locked while it is being sent, so a double click, a bulk send and an automatic send can no longer each create a parcel. The "Send to Sendit.ma" order action no longer creates a second parcel for an order that already has one.
+* **A send without an answer is no longer repeated blindly.** After a timeout or a Sendit server error, the order remembers the attempt; the next send searches Sendit for the parcel and attaches it instead of creating a second one. A parcel can also be attached by hand from the order screen, after checking it belongs to the order.
+* **Correct amount to collect.** Refunds are subtracted, and orders already paid online are sent with nothing to collect (the plugin errs on the side of collecting when the payment method is unclear). The amount can be set per order. Orders in a currency other than MAD are refused until an amount in MAD is given.
+* **Free shipping works again.** WooCommerce free shipping and store pickup are no longer hidden when Sendit applies; free shipping replaces the paid Sendit rate, and those orders are still sent to Sendit. New "Free delivery from (MAD)" option on the Sendit method, and a setting to show other carriers next to Sendit. Customers outside Morocco are offered your other methods instead of none.
+* **Checkout restored when Sendit does not apply.** With "Disable Sendit", a cart without Sendit products, or an address outside Morocco, the checkout keeps WooCommerce's own fields. Company, address line 2, state and postcode are no longer removed; state and postcode are only hidden for Moroccan addresses. The city is saved as a name rather than a district number, and numbers saved by earlier versions in customer accounts are converted.
+* **Checkout validation.** A Moroccan phone number and an unambiguous district are checked when the order is placed, instead of failing at sending time.
+* **Ambiguous cities are no longer guessed.** A typed city matching several districts (Azrou, Bouskoura) used to be sent to the first one; the merchant now picks the district on the order.
+* **Automatic sends run in the background** through WooCommerce's Action Scheduler, so customers never wait for Sendit at checkout; rate-limited or unanswered sends are retried. Pickup orders, virtual orders, orders abroad and orders shipped by another carrier are no longer sent automatically. Large bulk sends finish in the background instead of timing out.
+* **Webhook:** `TOPICKUP` and `RETURNED` statuses are recognised, a late status can no longer move a delivered order back, an order put on hold by a delivery incident returns to its previous status when the parcel moves again (without re-sending the "processing" email), repeated events are ignored, the body size is limited, and the secret can be rotated from the settings with a 15-minute grace period.
+* **Account changes:** the cached Sendit token is tied to the API keys, so a new account is used immediately; parcels created with a previous account are flagged instead of failing obscurely.
+* **API keys** can be defined in `wp-config.php`. The saved secret key is no longer printed in the settings page.
+* Error messages keep Sendit's validation details but no longer include raw error pages. Parcel product lists use the purchased item names, subtract refunded quantities and skip virtual items. Label links are only shown for Sendit URLs. Bulk option changes only update the order once Sendit confirms.
 
 = 2.2.5 =
 
@@ -173,6 +213,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.6 =
+Recommended for all stores: parcels go to the delivery address instead of the billing one, duplicate parcels are prevented, online-paid orders are no longer collected twice, and free shipping works alongside Sendit.
 
 = 2.2.5 =
 Declares WooCommerce as a required plugin, so WordPress 6.5 and later prevent activation without it. No functional change for existing stores.

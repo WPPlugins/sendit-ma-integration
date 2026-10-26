@@ -1,320 +1,512 @@
-# Copyright (C) 2026 Sendit.ma
-# This file is distributed under the same license as the Sendit.ma for WooCommerce plugin.
+# Copyright (C) 2026 sendit.ma
+# This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sendit.ma for WooCommerce 2.2.5\n"
-"Report-Msgid-Bugs-To: https://sendit.ma\n"
+"Project-Id-Version: Sendit.ma for WooCommerce 2.2.6\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sendit-ma-integration\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
-"X-Generator: sendit-makepot\n"
+"POT-Creation-Date: 2026-10-26T16:52:24+01:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sendit-ma-integration\n"
 
-#: includes/class-sendit-admin-settings.php:99
+#. Plugin Name of the plugin
+#: sendit-ma-integration.php
+msgid "Sendit.ma for WooCommerce"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: sendit-ma-integration.php
+msgid "https://plugins.sendit.ma/woocommerce"
+msgstr ""
+
+#. Description of the plugin
+#: sendit-ma-integration.php
+msgid "Automatise la création des livraisons via l'API Sendit.ma et gère les mises à jour de statut par Webhook."
+msgstr ""
+
+#. Author of the plugin
+#: sendit-ma-integration.php
+msgid "sendit.ma"
+msgstr ""
+
+#. Author URI of the plugin
+#: sendit-ma-integration.php
+msgid "https://www.sendit.ma"
+msgstr ""
+
+#. translators: %d is the number of cities retrieved from Sendit.ma.
+#: includes/class-sendit-admin-settings.php:98
+#, php-format
 msgid "Liste des villes synchronisée automatiquement : %d villes disponibles."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:107
+#. translators: %s is the error message returned by the Sendit.ma API.
+#: includes/class-sendit-admin-settings.php:106
+#, php-format
 msgid "Réglages enregistrés, mais la synchronisation des villes a échoué : %s"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:145
+#: includes/class-sendit-admin-settings.php:144
 msgid "Réglages Sendit.ma"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:217
+#: includes/class-sendit-admin-settings.php:222
 msgid "Configuration de l'API"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:223
+#: includes/class-sendit-admin-settings.php:228
 msgid "Public Key (Clé Publique)"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:226
+#: includes/class-sendit-admin-settings.php:231
 msgid "Secret Key (Clé Secrète)"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:231
+#: includes/class-sendit-admin-settings.php:236
 msgid "Mode d'activation Sendit"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:240
+#: includes/class-sendit-admin-settings.php:244
+msgid "Autres méthodes de livraison"
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:253
 msgid "District de Ramassage par Défaut"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:247
+#: includes/class-sendit-admin-settings.php:260
 msgid "Choisissez votre district de ramassage. (Liste chargée depuis l'API)"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:254
+#: includes/class-sendit-admin-settings.php:267
 msgid "Options par défaut des colis"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:261
+#: includes/class-sendit-admin-settings.php:274
 msgid "Autoriser l'essayage par défaut"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:269
-#: includes/class-sendit-admin-settings.php:283
+#: includes/class-sendit-admin-settings.php:282
+#: includes/class-sendit-admin-settings.php:296
 msgid "Valeur appliquée à toutes les nouvelles commandes. Peut être surchargée individuellement sur chaque commande."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:275
+#: includes/class-sendit-admin-settings.php:288
 msgid "Autoriser l'ouverture par défaut"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:290
+#: includes/class-sendit-admin-settings.php:303
 msgid "Automatisation"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:297
+#: includes/class-sendit-admin-settings.php:310
 msgid "Téléphone obligatoire au checkout"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:305
+#: includes/class-sendit-admin-settings.php:318
 msgid "Sendit refuse tout colis sans numéro de téléphone. Le checkout en blocs de WooCommerce laisse ce champ optionnel par défaut : une commande peut alors être passée sans téléphone, et son envoi à Sendit échouera systématiquement. Laissez sur « Oui » sauf si vous n'utilisez Sendit que pour une partie de vos produits."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:311
+#: includes/class-sendit-admin-settings.php:324
 msgid "Envoyer automatiquement à Sendit lors du passage au statut"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:444
+#: includes/class-sendit-admin-settings.php:476
 msgid "Connexion en cours..."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:445
+#: includes/class-sendit-admin-settings.php:477
 msgid "Synchronisation en cours..."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:446
+#: includes/class-sendit-admin-settings.php:478
 msgid "La page va se recharger..."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:447
+#: includes/class-sendit-admin-settings.php:479
 msgid "Échec de la connexion."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:448
+#: includes/class-sendit-admin-settings.php:480
 msgid "Erreur de requête AJAX. Vérifiez la console du navigateur."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:487
+#: includes/class-sendit-admin-settings.php:519
 msgid "Réglages"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:501
+#: includes/class-sendit-admin-settings.php:533
 msgid "Actions"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:502
+#: includes/class-sendit-admin-settings.php:534
 msgid "La liste des villes est synchronisée automatiquement à l'enregistrement de vos clés, puis une fois par semaine. Ces boutons ne servent qu'à vérifier la connexion ou à forcer une mise à jour immédiate."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:505
+#: includes/class-sendit-admin-settings.php:537
 msgid "Tester l'API"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:506
+#: includes/class-sendit-admin-settings.php:538
 msgid "Forcer la synchronisation des villes"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:515
+#: includes/class-sendit-admin-settings.php:547
 msgid "Sauvegarder les changements"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:525
+#: includes/class-sendit-admin-settings.php:557
 msgid "Webhook de Statut Sendit.ma"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:527
+#: includes/class-sendit-admin-settings.php:559
 msgid "Copiez cette URL dans la section Webhook de votre plateforme Sendit.ma."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:530
+#: includes/class-sendit-admin-settings.php:562
 msgid "Copier dans le presse-papiers"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:551
+#: includes/class-sendit-admin-settings.php:568
+msgid "Nouvelle URL générée. Collez-la maintenant dans votre compte Sendit : l'ancienne cessera de fonctionner dans 15 minutes."
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:570
+msgid "Cette URL contient un secret. Si elle a été partagée par erreur, générez-en une nouvelle."
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:572
+msgid "Générer une nouvelle URL ? Il faudra la coller dans votre compte Sendit."
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:572
+msgid "Générer une nouvelle URL"
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:591
 msgid "Veuillez entrer vos clés API Sendit.ma. Le Ville de Ramassage est obligatoire pour toute livraison."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:562
+#: includes/class-sendit-admin-settings.php:602
 msgid "Permet de créer automatiquement le colis Sendit dès qu'une commande passe à l'un des statuts cochés. Pratique notamment depuis l'application mobile WooCommerce où les actions personnalisées ne sont pas disponibles."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:593
+#: includes/class-sendit-admin-settings.php:603
+msgid "L'envoi part en arrière-plan quelques secondes plus tard, et ne concerne que les commandes livrées au Maroc par Sendit ou en livraison gratuite (pas les retraits en boutique ni les autres transporteurs)."
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:634
 msgid "WooCommerce n'est pas actif."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:615
+#: includes/class-sendit-admin-settings.php:656
 msgid "Désactivé (envoi 100% manuel — recommandé)"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:627
+#: includes/class-sendit-admin-settings.php:668
 msgid "Sélectionnez le statut qui doit déclencher la création automatique du colis Sendit. À utiliser avec précaution."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:636
+#: includes/class-sendit-admin-settings.php:677
 msgid "Ces valeurs sont envoyées à Sendit pour toutes les nouvelles commandes. Vous pouvez les surcharger commande par commande, ou en masse via la liste des commandes."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:654
-#: includes/class-sendit-woocommerce-hooks.php:1159
-#: includes/class-sendit-woocommerce-hooks.php:1160
-#: includes/class-sendit-woocommerce-hooks.php:1168
-#: includes/class-sendit-woocommerce-hooks.php:1176
-#: includes/class-sendit-woocommerce-hooks.php:1255
-#: includes/class-sendit-woocommerce-hooks.php:1256
+#: includes/class-sendit-admin-settings.php:695
+#: includes/class-sendit-woocommerce-hooks.php:1516
+#: includes/class-sendit-woocommerce-hooks.php:1517
+#: includes/class-sendit-woocommerce-hooks.php:1525
+#: includes/class-sendit-woocommerce-hooks.php:1533
+#: includes/class-sendit-woocommerce-hooks.php:1645
+#: includes/class-sendit-woocommerce-hooks.php:1646
 msgid "Oui"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:655
-#: includes/class-sendit-woocommerce-hooks.php:1159
-#: includes/class-sendit-woocommerce-hooks.php:1160
-#: includes/class-sendit-woocommerce-hooks.php:1169
-#: includes/class-sendit-woocommerce-hooks.php:1177
-#: includes/class-sendit-woocommerce-hooks.php:1255
-#: includes/class-sendit-woocommerce-hooks.php:1256
+#: includes/class-sendit-admin-settings.php:696
+#: includes/class-sendit-woocommerce-hooks.php:1516
+#: includes/class-sendit-woocommerce-hooks.php:1517
+#: includes/class-sendit-woocommerce-hooks.php:1526
+#: includes/class-sendit-woocommerce-hooks.php:1534
+#: includes/class-sendit-woocommerce-hooks.php:1645
+#: includes/class-sendit-woocommerce-hooks.php:1646
 msgid "Non"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:671
+#: includes/class-sendit-admin-settings.php:712
 msgid "Par Produit (Selon la case à cocher)"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:674
+#: includes/class-sendit-admin-settings.php:715
 msgid "Forcer Sendit pour TOUS les produits"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:677
+#: includes/class-sendit-admin-settings.php:718
 msgid "Désactiver Sendit (Utiliser Standard/Gratuit)"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:681
+#: includes/class-sendit-admin-settings.php:722
 msgid "Définit si Sendit s'applique globalement ou produit par produit."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:700
-#: includes/class-sendit-admin-settings.php:702
+#: includes/class-sendit-admin-settings.php:735
+msgid "Masquer les autres transporteurs payants"
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:738
+msgid "Les proposer à côté de Sendit"
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:742
+msgid "Quand Sendit s'applique au panier. La livraison gratuite et le retrait en boutique de WooCommerce restent toujours proposés ; quand la livraison gratuite est disponible, elle remplace le tarif Sendit et la commande est quand même livrée par Sendit."
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:761
+#: includes/class-sendit-admin-settings.php:763
 msgid "Sélectionnez un District"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:704
+#: includes/class-sendit-admin-settings.php:765
 msgid "Veuillez d'abord \"Synchroniser la liste des villes\"."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:717
+#: includes/class-sendit-admin-settings.php:778
 msgid "Liste vide. Saisissez vos clés API puis enregistrez : la liste des villes sera récupérée automatiquement."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:760
-#: includes/class-sendit-admin-settings.php:789
-#: includes/class-sendit-woocommerce-hooks.php:816
-#: includes/class-sendit-woocommerce-hooks.php:1426
+#. translators: %s: PHP constant name.
+#: includes/class-sendit-admin-settings.php:805
+#, php-format
+msgid "Définie dans wp-config.php (%s)."
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:814
+msgid "Enregistrée — laissez vide pour la conserver"
+msgstr ""
+
+#: includes/class-sendit-admin-settings.php:872
+#: includes/class-sendit-admin-settings.php:902
+#: includes/class-sendit-webhook-handler.php:97
+#: includes/class-sendit-woocommerce-hooks.php:1126
+#: includes/class-sendit-woocommerce-hooks.php:1865
 msgid "Permission refusée."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:768
+#: includes/class-sendit-admin-settings.php:881
 msgid "Les clés API ne peuvent pas être vides."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:776
+#: includes/class-sendit-admin-settings.php:889
 msgid "✅ Connexion API Sendit.ma réussie !"
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:778
+#: includes/class-sendit-admin-settings.php:891
 msgid "Échec de la connexion API Sendit.ma."
 msgstr ""
 
-#: includes/class-sendit-admin-settings.php:819
+#: includes/class-sendit-admin-settings.php:933
 msgid "Échec de la synchronisation."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:35
+#: includes/class-sendit-api-handler.php:52
 msgid "Les clés API sont manquantes."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:46
+#: includes/class-sendit-api-handler.php:62
 msgid "Erreur de connexion WordPress (Timeout ou DNS) : "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:60
+#: includes/class-sendit-api-handler.php:77
 msgid "Erreur d'authentification inconnue. Vérifiez vos clés et l'API."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:62
-#: includes/class-sendit-api-handler.php:271
-#: includes/class-sendit-api-handler.php:331
-#: includes/class-sendit-api-handler.php:397
-#: includes/class-sendit-api-handler.php:562
+#. translators: %s is the HTTP status code returned by the Sendit.ma API.
+#: includes/class-sendit-api-handler.php:79
+#: includes/class-sendit-api-handler.php:148
+#, php-format
 msgid "Échec (HTTP %s): "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:94
-msgid "Erreur de connexion: "
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:100
-msgid "Réponse API invalide - aucune donnée trouvée."
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:118
-msgid "Synchronisation réussie."
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:120
-msgid "Aucun district trouvé."
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:220
-msgid "ID de district de livraison non trouvé. Vérifiez que la ville de facturation correspond à un district Sendit synchronisé."
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:224
-msgid "ID de district de ramassage introuvable."
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:233
-msgid "Commande "
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:268
-msgid "Erreur inconnue."
-msgstr ""
-
-#: includes/class-sendit-api-handler.php:271
-#: includes/class-sendit-api-handler.php:397
+#: includes/class-sendit-api-handler.php:150
 msgid " Détails: "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:309
+#: includes/class-sendit-api-handler.php:220
+msgid "Erreur de connexion: "
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:226
+msgid "Réponse API invalide - aucune donnée trouvée."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:247
+msgid "Synchronisation réussie."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:249
+msgid "Aucun district trouvé."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:304
+msgid "La liste des villes Sendit n'est pas synchronisée. Enregistrez vos clés API dans WooCommerce → Sendit.ma."
+msgstr ""
+
+#. translators: %s: order currency code, e.g. EUR.
+#: includes/class-sendit-api-handler.php:320
+#, php-format
+msgid "La commande est en %s, alors que Sendit encaisse en dirhams (MAD). Indiquez le montant à encaisser en MAD dans le panneau Sendit de la commande."
+msgstr ""
+
+#. translators: %s: the delivery city written on the order.
+#: includes/class-sendit-api-handler.php:329
+#, php-format
+msgid "Ville de livraison « %s » introuvable ou ambiguë dans la liste Sendit. Choisissez le district dans le panneau Sendit de la commande."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:336
+msgid "ID de district de ramassage introuvable."
+msgstr ""
+
+#. translators: %s: the phone number written on the order.
+#: includes/class-sendit-api-handler.php:343
+#, php-format
+msgid "Numéro de téléphone marocain manquant ou invalide (« %s »). Corrigez-le dans l'adresse de la commande."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:353
+msgid "Commande "
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:401
+msgid "Pas de réponse de Sendit : "
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:408
+msgid "Trop de demandes envoyées à Sendit, réessayez dans quelques minutes."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:414
+msgid "Réponse inattendue de Sendit."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:416
+msgid "Erreur inconnue."
+msgstr ""
+
+#: includes/class-sendit-api-handler.php:494
 msgid "Code de colis manquant."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:329
+#: includes/class-sendit-api-handler.php:504
 msgid "Erreur inconnue lors de la récupération du colis."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:348
+#: includes/class-sendit-api-handler.php:521
 msgid "Aucune modification demandée."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:394
+#: includes/class-sendit-api-handler.php:551
 msgid "Erreur inconnue lors de la mise à jour du colis."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:490
+#: includes/class-sendit-api-handler.php:648
 msgid "Aucune référence à imprimer."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:558
-msgid "Réponse inattendue de Sendit : %s"
+#: includes/class-sendit-api-handler.php:691
+msgid "Erreur inconnue lors de la génération des étiquettes."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:559
-msgid "Erreur inconnue lors de la génération des étiquettes."
+#. translators: %d: delay in minutes.
+#: includes/class-sendit-jobs.php:109
+#, php-format
+msgid "Nouvelle tentative d'envoi à Sendit programmée dans %d minute(s)."
+msgstr ""
+
+#: includes/class-sendit-orders.php:387
+msgid "Cette commande ne contient aucun produit à expédier."
+msgstr ""
+
+#: includes/class-sendit-orders.php:391
+msgid "Sendit ne livre qu'au Maroc : l'adresse de livraison de cette commande est à l'étranger."
+msgstr ""
+
+#: includes/class-sendit-sender.php:37
+#: includes/class-sendit-sender.php:48
+msgid "Commande invalide."
+msgstr ""
+
+#: includes/class-sendit-sender.php:42
+#: includes/class-sendit-sender.php:151
+msgid "Un envoi Sendit est déjà en cours pour cette commande. Patientez quelques secondes."
+msgstr ""
+
+#. translators: %s: Sendit parcel code.
+#: includes/class-sendit-sender.php:54
+#: includes/class-sendit-sender.php:159
+#, php-format
+msgid "Cette commande a déjà été envoyée à Sendit (code : %s)."
+msgstr ""
+
+#. translators: %s: Sendit parcel code.
+#: includes/class-sendit-sender.php:81
+#, php-format
+msgid "✔ Le précédent envoi avait bien créé le colis chez Sendit : code %s rattaché à la commande, aucun nouveau colis créé."
+msgstr ""
+
+#: includes/class-sendit-sender.php:87
+msgid "Le précédent envoi de cette commande est resté sans réponse de Sendit, et la vérification chez Sendit n'a pas abouti. Réessayez dans quelques minutes. Si le colis apparaît dans votre espace Sendit, saisissez son code dans le panneau Sendit de la commande."
+msgstr ""
+
+#: includes/class-sendit-sender.php:108
+msgid "Le colis a peut-être été créé : le prochain envoi vérifiera d'abord chez Sendit, sans créer de doublon."
+msgstr ""
+
+#. translators: 1: Sendit parcel code, 2: amount collected on delivery.
+#: includes/class-sendit-sender.php:123
+#, php-format
+msgid "✔ Livraison Sendit créée avec le code %1$s. Montant à encaisser : %2$s MAD."
+msgstr ""
+
+#: includes/class-sendit-sender.php:146
+msgid "Code de colis invalide."
+msgstr ""
+
+#. translators: %s: order number.
+#: includes/class-sendit-sender.php:172
+#, php-format
+msgid "Ce colis est déjà rattaché à la commande #%s."
+msgstr ""
+
+#. translators: 1: Sendit parcel code, 2: order number.
+#: includes/class-sendit-sender.php:191
+#, php-format
+msgid "Le colis %1$s ne correspond pas à la commande #%2$s (ni la référence, ni le téléphone)."
+msgstr ""
+
+#. translators: %s: Sendit parcel code.
+#: includes/class-sendit-sender.php:200
+#, php-format
+msgid "✔ Colis Sendit existant rattaché à la main : %s."
+msgstr ""
+
+#: includes/class-sendit-sender.php:244
+msgid "Ce colis a été créé avec un autre compte Sendit que celui connecté aujourd'hui : gérez-le depuis ce compte."
+msgstr ""
+
+#: includes/class-sendit-sender.php:249
+msgid "[Auto] "
+msgstr ""
+
+#: includes/class-sendit-sender.php:251
+msgid "[En masse] "
+msgstr ""
+
+#: includes/class-sendit-sender.php:255
+msgid "❌ Échec de l'API Sendit.ma : "
 msgstr ""
 
 #: includes/class-sendit-shipping-method.php:18
@@ -335,300 +527,383 @@ msgid "Titre de la méthode"
 msgstr ""
 
 #: includes/class-sendit-shipping-method.php:47
+#: includes/class-sendit-shipping-method.php:67
 msgid "C'est le titre que le client verra au checkout."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:83
+#: includes/class-sendit-shipping-method.php:55
+msgid "Livraison offerte à partir de (MAD)"
+msgstr ""
+
+#: includes/class-sendit-shipping-method.php:57
+msgid "Montant du panier à partir duquel la livraison Sendit est gratuite pour le client. Laissez vide pour toujours facturer le tarif Sendit."
+msgstr ""
+
+#: includes/class-sendit-shipping-method.php:63
+msgid "Titre quand la livraison est offerte"
+msgstr ""
+
+#: includes/class-sendit-shipping-method.php:65
+#: includes/class-sendit-shipping-method.php:157
+msgid "Livraison gratuite"
+msgstr ""
+
+#: includes/class-sendit-webhook-handler.php:188
 msgid "Token d'authentification invalide."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:92
+#: includes/class-sendit-webhook-handler.php:195
+#: includes/class-sendit-webhook-handler.php:200
+msgid "Corps de webhook trop volumineux."
+msgstr ""
+
+#: includes/class-sendit-webhook-handler.php:207
+#: includes/class-sendit-webhook-handler.php:214
 msgid "Données de webhook invalides ou manquantes."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:106
+#: includes/class-sendit-webhook-handler.php:225
 msgid "Commande WooCommerce non trouvée."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:113
+#: includes/class-sendit-webhook-handler.php:240
+msgid "Commande en cours de traitement, réessayez."
+msgstr ""
+
+#: includes/class-sendit-webhook-handler.php:261
+#: includes/class-sendit-webhook-handler.php:267
 msgid "Webhook reçu, statut déjà connu."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:130
-#: includes/class-sendit-webhook-handler.php:143
+#. translators: 1: human Sendit label, 2: Sendit code
+#: includes/class-sendit-webhook-handler.php:283
+#, php-format
 msgid "Sendit.ma : %1$s (%2$s)."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:135
-msgid "Note ajoutée, statut WC inchangé."
-msgstr ""
-
-#: includes/class-sendit-webhook-handler.php:151
+#. translators: 1: Sendit delivery status label, 2: Sendit parcel code.
+#: includes/class-sendit-webhook-handler.php:310
+#, php-format
 msgid "Sendit.ma : %1$s (%2$s) — statut WooCommerce déjà à jour."
 msgstr ""
 
-#: includes/class-sendit-webhook-handler.php:158
+#: includes/class-sendit-webhook-handler.php:316
+msgid "Note ajoutée, statut WC inchangé."
+msgstr ""
+
+#: includes/class-sendit-webhook-handler.php:316
+#: includes/class-sendit-webhook-handler.php:342
 msgid "Statut traité avec succès."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:154
+#: includes/class-sendit-woocommerce-hooks.php:188
 msgid "Envoyer à Sendit.ma"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:223
-msgid "Commande invalide."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:230
-msgid "Impossible de recharger la commande."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:234
-msgid "[Auto] "
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:235
-msgid "[En masse] "
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:238
-msgid "❌ Échec de l'API Sendit.ma : "
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:246
-msgid "✔ Succès de l'API Sendit.ma. Livraison créée avec le code Sendit: %s."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:262
-msgid "Activer les frais de livraison Sendit.ma"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:263
-msgid "Si coché, la méthode de livraison Sendit.ma sera proposée pour ce produit."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:297
-msgid "--- Sélectionnez votre ville/quartier ---"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:299
-#: includes/class-sendit-woocommerce-hooks.php:447
-#: includes/class-sendit-woocommerce-hooks.php:493
-#: includes/class-sendit-woocommerce-hooks.php:494
-msgid "Ville / District de Livraison"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:300
-#: includes/class-sendit-woocommerce-hooks.php:448
-msgid "Recherchez ou sélectionnez un district..."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:314
-msgid "Adresse"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:315
-msgid "Votre adresse de livraison"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:449
-msgid "Aucun résultat trouvé"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:450
-msgid "Recherche…"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:495
-msgid "Sélectionnez votre ville/quartier"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:683
-msgid "Imprimer les étiquettes Sendit.ma"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:725
-msgid "Impossible d'imprimer : aucune des commandes sélectionnées n'a de référence Sendit.ma. Envoyez-les d'abord à Sendit."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:733
-#: includes/class-sendit-woocommerce-hooks.php:845
-msgid "Erreur de l'API Sendit.ma : "
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:752
-msgid "Le PDF des étiquettes a été généré avec succès."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:753
-msgid "Télécharger les étiquettes"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:767
-#: includes/class-sendit-woocommerce-hooks.php:771
-msgid "Étiquette Sendit.ma"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:784
-#: includes/class-sendit-woocommerce-hooks.php:802
-msgid "Imprimer l'étiquette"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:784
-#: includes/class-sendit-woocommerce-hooks.php:802
-msgid "Télécharger"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:821
-#: includes/class-sendit-woocommerce-hooks.php:1431
-msgid "Lien invalide ou expiré."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:826
-#: includes/class-sendit-woocommerce-hooks.php:1436
-msgid "Commande non trouvée."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:835
-msgid "La commande #%s n'a pas encore été envoyée à Sendit.ma. Envoyez-la d'abord depuis la commande ou via l'action en masse « Envoyer à Sendit »."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:857
-msgid "Sendit.ma a renvoyé une adresse de PDF inattendue. Étiquettes non téléchargées."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:898
-#: includes/class-sendit-woocommerce-hooks.php:909
+#: includes/class-sendit-woocommerce-hooks.php:201
+#: includes/class-sendit-woocommerce-hooks.php:1211
+#: includes/class-sendit-woocommerce-hooks.php:1222
+#: includes/class-sendit-woocommerce-hooks.php:1622
 msgid "Sendit.ma :"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:922
+#: includes/class-sendit-woocommerce-hooks.php:278
+msgid "Activer les frais de livraison Sendit.ma"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:279
+msgid "Si coché, la méthode de livraison Sendit.ma sera proposée pour ce produit."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:368
+msgid "--- Sélectionnez votre ville/quartier ---"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:378
+#: includes/class-sendit-woocommerce-hooks.php:684
+#: includes/class-sendit-woocommerce-hooks.php:736
+#: includes/class-sendit-woocommerce-hooks.php:737
+msgid "Ville / District de Livraison"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:379
+#: includes/class-sendit-woocommerce-hooks.php:685
+msgid "Recherchez ou sélectionnez un district..."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:484
+#: includes/class-sendit-woocommerce-hooks.php:518
+msgid "Sélectionnez votre ville / district de livraison dans la liste."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:488
+#: includes/class-sendit-woocommerce-hooks.php:521
+msgid "Indiquez un numéro de téléphone marocain valide (par exemple 06 12 34 56 78) : le livreur en a besoin."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:686
+msgid "Aucun résultat trouvé"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:687
+msgid "Recherche…"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:688
+msgid "Ville"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:738
+msgid "Sélectionnez votre ville/quartier"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:975
+msgid "Imprimer les étiquettes Sendit.ma"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1028
+msgid "Impossible d'imprimer : aucune des commandes sélectionnées n'a de référence Sendit.ma. Envoyez-les d'abord à Sendit."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1036
+#: includes/class-sendit-woocommerce-hooks.php:1158
+msgid "Erreur de l'API Sendit.ma : "
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1062
+msgid "Le PDF des étiquettes a été généré avec succès."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1063
+msgid "Télécharger les étiquettes"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1077
+#: includes/class-sendit-woocommerce-hooks.php:1081
+msgid "Étiquette Sendit.ma"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1094
+#: includes/class-sendit-woocommerce-hooks.php:1112
+msgid "Imprimer l'étiquette"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1094
+#: includes/class-sendit-woocommerce-hooks.php:1112
+msgid "Télécharger"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1131
+#: includes/class-sendit-woocommerce-hooks.php:1870
+msgid "Lien invalide ou expiré."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1136
+#: includes/class-sendit-woocommerce-hooks.php:1875
+msgid "Commande non trouvée."
+msgstr ""
+
+#. translators: %s: order number
+#: includes/class-sendit-woocommerce-hooks.php:1145
+#, php-format
+msgid "La commande #%s n'a pas encore été envoyée à Sendit.ma. Envoyez-la d'abord depuis la commande ou via l'action en masse « Envoyer à Sendit »."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1170
+msgid "Sendit.ma a renvoyé une adresse de PDF inattendue. Étiquettes non téléchargées."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1235
 msgid "Sendit : Activer l'essayage"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:923
+#: includes/class-sendit-woocommerce-hooks.php:1236
 msgid "Sendit : Désactiver l'essayage"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:924
+#: includes/class-sendit-woocommerce-hooks.php:1237
 msgid "Sendit : Activer l'ouverture"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:925
+#: includes/class-sendit-woocommerce-hooks.php:1238
 msgid "Sendit : Désactiver l'ouverture"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:982
+#: includes/class-sendit-woocommerce-hooks.php:1304
 msgid "❌ Sendit.ma : échec de la mise à jour en masse : "
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:988
+#. translators: 1: parcel option name, 2: the value it was set to.
+#: includes/class-sendit-woocommerce-hooks.php:1312
+#, php-format
 msgid "✔ Sendit.ma : option mise à jour en masse (%1$s = %2$s)."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1033
+#. translators: 1: number of orders, 2: number synced to Sendit, 3: number of errors
+#: includes/class-sendit-woocommerce-hooks.php:1357
+#, php-format
 msgid "Sendit.ma : %1$d commande(s) mise(s) à jour, %2$d colis synchronisé(s) avec Sendit, %3$d erreur(s)."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1041
-#: includes/class-sendit-woocommerce-hooks.php:1400
+#: includes/class-sendit-woocommerce-hooks.php:1365
+#: includes/class-sendit-woocommerce-hooks.php:1839
 msgid "Voir les détails des erreurs"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1059
-#: includes/class-sendit-woocommerce-hooks.php:1068
+#: includes/class-sendit-woocommerce-hooks.php:1383
+#: includes/class-sendit-woocommerce-hooks.php:1392
 msgid "Options de Livraison Sendit.ma"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1083
+#: includes/class-sendit-woocommerce-hooks.php:1407
 msgid "Erreur : Impossible de trouver l'ID de la commande."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1089
+#: includes/class-sendit-woocommerce-hooks.php:1413
 msgid "Erreur : Impossible de charger la commande."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1107
+#: includes/class-sendit-woocommerce-hooks.php:1426
 msgid "District Sendit :"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1109
+#: includes/class-sendit-woocommerce-hooks.php:1428
 msgid "— Aucun —"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1119
-msgid "Modifie le district utilisé par Sendit. Mettra aussi à jour la ville de facturation."
+#: includes/class-sendit-woocommerce-hooks.php:1438
+msgid "Modifie le district utilisé par Sendit pour l'adresse de livraison, et la ville de cette adresse."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1122
+#: includes/class-sendit-woocommerce-hooks.php:1441
 msgid "Aucun district synchronisé. Synchronisez la liste depuis les réglages Sendit."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1132
-msgid "🚚 Envoyer à Sendit.ma"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1134
-msgid "Code Sendit :"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1144
-msgid "Dernier statut Sendit :"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1162
-msgid "Surchargez ici les options par défaut définies dans les réglages Sendit.ma."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1164
-msgid "Autoriser l'essayage :"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1167
-#: includes/class-sendit-woocommerce-hooks.php:1175
-msgid "Par défaut (%s)"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1172
-msgid "Autoriser l'ouverture :"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1182
-msgid "Synchroniser ces options avec Sendit après enregistrement"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1250
-msgid "❌ Sendit.ma : échec de la mise à jour des options du colis : "
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1254
-msgid "✔ Sendit.ma : options du colis mises à jour (essayage=%1$s, ouverture=%2$s)."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1308
-msgid "Sendit : Envoyer à Sendit"
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1392
-msgid "Sendit.ma : %1$d commande(s) envoyée(s), %2$d ignorée(s) (déjà envoyée(s)), %3$d erreur(s)."
-msgstr ""
-
-#: includes/class-sendit-woocommerce-hooks.php:1440
-msgid "Cette commande a déjà été envoyée à Sendit."
+#: includes/class-sendit-woocommerce-hooks.php:1449
+msgid "Le dernier envoi est resté sans réponse de Sendit. Le prochain envoi vérifiera d'abord chez Sendit si le colis existe, pour ne pas le créer deux fois."
 msgstr ""
 
 #: includes/class-sendit-woocommerce-hooks.php:1452
+msgid "Envoi à Sendit programmé en arrière-plan."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1460
+msgid "saisi à la main"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1462
+msgid "commande déjà payée en ligne"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1464
+msgid "total moins les remboursements"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1466
+msgid "total de la commande"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1468
+msgid "Montant à encaisser (MAD) :"
+msgstr ""
+
+#. translators: %s: where the amount comes from, e.g. "total de la commande".
+#: includes/class-sendit-woocommerce-hooks.php:1475
+#, php-format
+msgid "Vide = automatique (%s)."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1481
+msgid "🚚 Envoyer à Sendit.ma"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1485
+msgid "Rattacher un colis existant"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1486
+msgid "Code du colis (vérifié auprès de Sendit) :"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1488
+msgid "Enregistrez la commande pour rattacher le colis. Sa référence ou son téléphone doit correspondre à cette commande."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1491
+msgid "Code Sendit :"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1501
+msgid "Dernier statut Sendit :"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1519
+msgid "Surchargez ici les options par défaut définies dans les réglages Sendit.ma."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1521
+msgid "Autoriser l'essayage :"
+msgstr ""
+
+#. translators: %s is the default value configured in the plugin settings.
+#: includes/class-sendit-woocommerce-hooks.php:1524
+#: includes/class-sendit-woocommerce-hooks.php:1532
+#, php-format
+msgid "Par défaut (%s)"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1529
+msgid "Autoriser l'ouverture :"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1539
+msgid "Synchroniser ces options avec Sendit après enregistrement"
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1640
+msgid "❌ Sendit.ma : échec de la mise à jour des options du colis : "
+msgstr ""
+
+#. translators: 1: whether the customer may try the item on, 2: whether the customer may open the parcel.
+#: includes/class-sendit-woocommerce-hooks.php:1644
+#, php-format
+msgid "✔ Sendit.ma : options du colis mises à jour (essayage=%1$s, ouverture=%2$s)."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1722
+msgid "Sendit : Envoyer à Sendit"
+msgstr ""
+
+#. translators: 1: sent, 2: skipped, 3: errors
+#: includes/class-sendit-woocommerce-hooks.php:1822
+#, php-format
+msgid "Sendit.ma : %1$d commande(s) envoyée(s), %2$d ignorée(s) (déjà envoyée(s)), %3$d erreur(s)."
+msgstr ""
+
+#. translators: %d: number of orders sent in the background.
+#: includes/class-sendit-woocommerce-hooks.php:1830
+#, php-format
+msgid "%d autre(s) commande(s) partent en arrière-plan dans quelques instants (voir les notes de commande)."
+msgstr ""
+
+#: includes/class-sendit-woocommerce-hooks.php:1879
+msgid "Cette commande a déjà été envoyée à Sendit."
+msgstr ""
+
+#. translators: %s: sendit code
+#: includes/class-sendit-woocommerce-hooks.php:1891
+#, php-format
 msgid "Commande envoyée à Sendit avec succès (code : %s)."
 msgstr ""
 
-#: sendit-ma-integration.php:96
+#: sendit-ma-integration.php:97
 msgid "Intégration Sendit.ma :"
 msgstr ""
 
-#: sendit-ma-integration.php:96
+#: sendit-ma-integration.php:97
 msgid "Ce plugin nécessite l'activation de WooCommerce."
 msgstr ""
 
-#: sendit-ma-integration.php:173
+#: sendit-ma-integration.php:183
 msgid "Une fois par semaine"
 msgstr ""

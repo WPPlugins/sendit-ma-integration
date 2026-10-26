@@ -34,10 +34,18 @@ class Sendit_WooCommerce_Hooks {
         // 3. Options sur la page produit (CONSERVÉ)
         add_action( 'woocommerce_product_options_general_product_data', array( $this, 'product_custom_fields' ) );
         add_action( 'woocommerce_process_product_meta', array( $this, 'save_product_custom_fields' ) );
-        
+        add_action( 'save_post_product', array( $this, 'forget_marked_products' ) );
+        add_action( 'deleted_post', array( $this, 'forget_marked_products' ) );
+
         // 4. Champs du checkout (CONSERVÉ - checkout classique [woocommerce_checkout])
         add_filter( 'woocommerce_checkout_fields', array( $this, 'override_checkout_city_field' ) );
+        add_filter( 'woocommerce_checkout_get_value', array( $this, 'legacy_city_value' ), 10, 2 );
         add_action( 'woocommerce_checkout_create_order', array( $this, 'save_checkout_district_field' ), 10, 2 );
+        add_action( 'woocommerce_after_checkout_validation', array( $this, 'validate_classic_checkout' ), 20, 2 );
+
+        // 4.d Le district remplace région et code postal, pour le Maroc
+        // seulement : une adresse à l'étranger garde tous ses champs.
+        add_filter( 'woocommerce_get_country_locale', array( $this, 'morocco_address_locale' ), 20 );
 
         // 4.b NOUVEAU : Compatibilité Block Checkout (WooCommerce 8.9+)
         // Enregistre un champ « ville Sendit » dans le bloc d'adresse via l'API officielle
@@ -47,7 +55,7 @@ class Sendit_WooCommerce_Hooks {
         add_action( 'woocommerce_init', array( $this, 'register_sendit_district_block_field' ) );
         add_action( 'woocommerce_set_additional_field_value', array( $this, 'sync_sendit_district_to_object' ), 10, 4 );
         add_filter( 'woocommerce_get_default_value_for_sendit/district', array( $this, 'get_sendit_district_default_value' ), 10, 3 );
-        add_filter( 'woocommerce_default_address_fields', array( $this, 'make_city_optional_for_blocks' ), 20 );
+        add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'validate_block_checkout' ), 20, 2 );
 
         // 4.c NOUVEAU : Sendit refuse un colis sans téléphone (HTTP 422). Le
         // checkout en blocs laisse ce champ optionnel par défaut, ce qui permet
@@ -103,7 +111,9 @@ class Sendit_WooCommerce_Hooks {
         // 7. Boîte d'options sur la page de Commande (CONSERVÉ)
         add_action( 'add_meta_boxes_shop_order', array( $this, 'add_sendit_meta_box_classic' ), 10, 1 ); // Classic
         add_action( 'add_meta_boxes_woocommerce_page_wc-orders', array( $this, 'add_sendit_meta_box_hpos' ), 10, 1 ); // HPOS
-        add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_sendit_options_meta_box' ), 10, 1 );
+        // Priorité 50 : après l'enregistrement des adresses par WooCommerce
+        // (priorité 40), qui écraserait sinon la ville alignée sur le district.
+        add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_sendit_options_meta_box' ), 50, 1 );
 
         // 8. Filtre final pour cacher les autres méthodes
         add_filter( 'woocommerce_package_rates', array( $this, 'hide_other_shipping_methods' ), 101, 2 );
@@ -137,7 +147,7 @@ class Sendit_WooCommerce_Hooks {
         foreach ( $package['contents'] as $item ) {
             $product_id = $item['product_id'];
             $calculate = get_post_meta( $product_id, '_sendit_ma_calculate_shipping_fee', true );
-            
+
             if ( $calculate === 'yes' ) {
                 return true; // Un seul produit suffit
             }
@@ -145,23 +155,59 @@ class Sendit_WooCommerce_Hooks {
         return false;
     }
 
+    /**
+     * Le checkout affiché doit-il être adapté à Sendit (sélecteur de district,
+     * téléphone obligatoire, champs région/code postal masqués au Maroc) ?
+     *
+     * Non si Sendit est désactivé dans les réglages, si la liste des villes
+     * n'est pas synchronisée, ou si le panier ne contient aucun produit
+     * concerné. La 2.2.5 modifiait le checkout dans tous les cas, y compris
+     * avec « Désactiver Sendit » : le formulaire ne revenait jamais à son état
+     * d'origine.
+     */
+    private function sendit_checkout_applies() {
+        $strategy = get_option( 'sendit_shipping_strategy', 'per_product' );
+        if ( 'disable_all' === $strategy || empty( Sendit_MA_Orders::districts() ) ) {
+            return false;
+        }
+        if ( 'force_all' === $strategy ) {
+            return true;
+        }
+        if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+            return false;
+        }
+        return $this->cart_requires_sendit_fee( array( 'contents' => WC()->cart->get_cart() ) );
+    }
+
 
     /* -------------------------------------------------------------------
      * 2. ACTIONS MANUELLES SUR LA COMMANDE
      * ------------------------------------------------------------------- */
-     
+
     public function add_order_action( $actions ) {
         $actions['sendit_ma_create_delivery'] = __( 'Envoyer à Sendit.ma', 'sendit-ma-integration' );
         return $actions;
     }
 
+    /**
+     * Action « Envoyer à Sendit.ma » du menu d'actions de la commande.
+     *
+     * La 2.2.5 ne vérifiait pas si la commande avait déjà un colis : choisir
+     * cette action sur une commande déjà envoyée créait un second colis.
+     */
     public function process_order_action( $order ) {
-        $this->create_sendit_delivery_for_order( $order, 'manual' );
+        $result = $this->create_sendit_delivery_for_order( $order, 'manual' );
+        if ( is_wp_error( $result ) && class_exists( 'WC_Admin_Meta_Boxes' ) ) {
+            WC_Admin_Meta_Boxes::add_error( __( 'Sendit.ma :', 'sendit-ma-integration' ) . ' ' . $result->get_error_message() );
+        }
     }
 
     /**
      * NOUVEAU : Déclenche la création du colis Sendit lorsque la commande passe
-     * à un statut configuré dans les réglages. Anti-doublon par méta.
+     * à un statut configuré dans les réglages.
+     *
+     * L'envoi est programmé en arrière-plan plutôt qu'exécuté ici : ce hook
+     * tourne souvent pendant la validation de la commande par le client.
      *
      * @param int      $order_id
      * @param string   $old_status
@@ -197,58 +243,28 @@ class Sendit_WooCommerce_Hooks {
             return;
         }
 
-        // Garde-fou supplémentaire pour éviter les double-déclenchements concurrents.
-        $lock_key = '_sendit_ma_auto_send_lock';
-        if ( $order->get_meta( $lock_key, true ) === '1' ) {
+        // Retrait en boutique, commande virtuelle, livraison à l'étranger ou
+        // par un autre transporteur : rien à envoyer à Sendit.
+        if ( ! Sendit_MA_Orders::auto_send_applies( $order ) ) {
             return;
         }
-        $order->update_meta_data( $lock_key, '1' );
-        $order->save();
 
-        $this->create_sendit_delivery_for_order( $order, 'auto' );
-
-        // Libérer le verrou (la méta de référence sert d'anti-doublon pérenne).
-        $order = wc_get_order( $order->get_id() );
-        if ( $order ) {
-            $order->delete_meta_data( $lock_key );
-            $order->save();
+        if ( Sendit_MA_Jobs::queue( $order->get_id(), 'auto' ) ) {
+            return;
         }
+        // File de tâches indisponible : envoi immédiat, comme avant.
+        $this->create_sendit_delivery_for_order( $order, 'auto' );
     }
 
     /**
-     * NOUVEAU : Logique partagée de création d'un colis Sendit (manuel ou auto).
+     * Logique partagée de création d'un colis Sendit (manuel, en masse ou
+     * automatique). Le verrou, l'anti-doublon et les notes de commande vivent
+     * dans Sendit_MA_Sender, commun à tous les chemins d'envoi.
+     *
+     * @return string|WP_Error Code du colis, ou erreur.
      */
     private function create_sendit_delivery_for_order( $order, $context = 'manual' ) {
-        if ( ! $order instanceof WC_Order ) {
-            return new WP_Error( 'invalid_order', __( 'Commande invalide.', 'sendit-ma-integration' ) );
-        }
-        $order_id = $order->get_id();
-        $api_handler = new Sendit_API_Handler();
-        $result = $api_handler->create_delivery( $order );
-        $order_to_save = wc_get_order( $order_id );
-        if ( ! $order_to_save ) {
-            return new WP_Error( 'order_reload_failed', __( 'Impossible de recharger la commande.', 'sendit-ma-integration' ) );
-        }
-
-        $prefix = ( $context === 'auto' )
-            ? __( '[Auto] ', 'sendit-ma-integration' )
-            : ( ( $context === 'bulk' ) ? __( '[En masse] ', 'sendit-ma-integration' ) : '' );
-
-        if ( is_wp_error( $result ) ) {
-            $order_to_save->add_order_note( $prefix . __( '❌ Échec de l\'API Sendit.ma : ', 'sendit-ma-integration' ) . $result->get_error_message() );
-            $order_to_save->save();
-            return $result;
-        }
-
-        $sendit_code = $result['code'] ?? 'N/A';
-        $order_to_save->add_order_note( $prefix . sprintf(
-            /* translators: %s is the Sendit parcel tracking code. */
-            __( '✔ Succès de l\'API Sendit.ma. Livraison créée avec le code Sendit: %s.', 'sendit-ma-integration' ),
-            esc_html( $sendit_code )
-        ) );
-        $order_to_save->update_meta_data( '_sendit_ma_reference', $sendit_code );
-        $order_to_save->save();
-        return $sendit_code;
+        return Sendit_MA_Sender::send( $order, $context );
     }
 
     /* -------------------------------------------------------------------
@@ -284,6 +300,43 @@ class Sendit_WooCommerce_Hooks {
         $calculate_fee = isset( $_POST['_sendit_ma_calculate_shipping_fee'] ) ? 'yes' : 'no';
         $product->update_meta_data( '_sendit_ma_calculate_shipping_fee', $calculate_fee );
         $product->save();
+        $this->forget_marked_products();
+    }
+
+    /**
+     * Identifiants des produits cochés « frais Sendit » et de leurs
+     * variations : le checkout en blocs n'affiche le champ district que pour
+     * un panier qui en contient un (mode « Par produit »).
+     *
+     * @return int[]
+     */
+    private function marked_product_ids() {
+        $ids = get_transient( 'sendit_ma_marked_products' );
+        if ( is_array( $ids ) ) {
+            return $ids;
+        }
+        $parents = get_posts( array(
+            'post_type'   => 'product',
+            'post_status' => 'any',
+            'fields'      => 'ids',
+            'numberposts' => -1,
+            'meta_key'    => '_sendit_ma_calculate_shipping_fee', // phpcs:ignore WordPress.DB.SlowDBQuery -- Résultat mis en cache, recalculé seulement après l'enregistrement d'un produit.
+            'meta_value'  => 'yes', // phpcs:ignore WordPress.DB.SlowDBQuery -- Idem.
+        ) );
+        $children = $parents ? get_posts( array(
+            'post_type'       => 'product_variation',
+            'post_status'     => 'any',
+            'fields'          => 'ids',
+            'numberposts'     => -1,
+            'post_parent__in' => $parents,
+        ) ) : array();
+        $ids = array_values( array_unique( array_map( 'intval', array_merge( $parents, $children ) ) ) );
+        set_transient( 'sendit_ma_marked_products', $ids, DAY_IN_SECONDS );
+        return $ids;
+    }
+
+    public function forget_marked_products() {
+        delete_transient( 'sendit_ma_marked_products' );
     }
 
 
@@ -291,15 +344,41 @@ class Sendit_WooCommerce_Hooks {
      * 4. MODIFICATION DU CHECKOUT
      * ------------------------------------------------------------------- */
 
+    /**
+     * Remplace la ville par la liste des districts Sendit, pour l'adresse de
+     * facturation ET l'adresse de livraison.
+     *
+     * Changements de la 2.2.6 :
+     *  - l'adresse de livraison a aussi son sélecteur : un client qui fait
+     *    livrer ailleurs choisit le district de la bonne adresse ;
+     *  - la valeur enregistrée est le NOM de la ville, pas l'identifiant
+     *    Sendit. WooCommerce mémorise la ville dans le compte du client : avec
+     *    l'identifiant, un client fidèle retrouvait « 46 » comme ville une fois
+     *    le plugin désactivé ;
+     *  - société, complément d'adresse, région et code postal ne sont plus
+     *    supprimés : région et code postal sont seulement masqués pour une
+     *    adresse au Maroc (voir morocco_address_locale), les autres champs
+     *    restent tels que la boutique les a configurés ;
+     *  - rien n'est modifié quand Sendit ne s'applique pas au panier.
+     */
     public function override_checkout_city_field( $fields ) {
-        $districts = get_option( 'sendit_ma_all_districts_list', [] );
-        if ( ! empty( $districts ) ) {
-            $options = [ '' => __( '--- Sélectionnez votre ville/quartier ---', 'sendit-ma-integration' ) ] + $districts;
-            $fields['billing']['billing_city'] = array(
+        if ( ! $this->sendit_checkout_applies() ) {
+            return $fields;
+        }
+        $options = array( '' => __( '--- Sélectionnez votre ville/quartier ---', 'sendit-ma-integration' ) );
+        foreach ( Sendit_MA_Orders::districts() as $name ) {
+            $options[ $name ] = $name;
+        }
+        foreach ( array( 'billing', 'shipping' ) as $group ) {
+            $key = $group . '_city';
+            if ( ! isset( $fields[ $group ][ $key ] ) ) {
+                continue;
+            }
+            $fields[ $group ][ $key ] = array_merge( $fields[ $group ][ $key ], array(
                 'label'       => __( 'Ville / District de Livraison', 'sendit-ma-integration' ),
                 'placeholder' => __( 'Recherchez ou sélectionnez un district...', 'sendit-ma-integration' ),
                 'required'    => true,
-                'class'       => array( 'form-row-wide', 'address-field', 'wc-enhanced-select' ),
+                'class'       => array( 'form-row-wide', 'address-field' ),
                 // input_class cible le <select> lui-même ; 'class' ne s'applique
                 // qu'au <p> qui l'entoure. C'est cette classe que notre JS
                 // utilise pour reconnaître le champ à rendre recherchable.
@@ -308,30 +387,188 @@ class Sendit_WooCommerce_Hooks {
                 'type'        => 'select',
                 'options'     => $options,
                 'priority'    => 80,
-            );
+            ) );
         }
-        if (isset($fields['billing']['billing_address_1'])) {
-            $fields['billing']['billing_address_1']['label'] = __( 'Adresse', 'sendit-ma-integration' );
-            $fields['billing']['billing_address_1']['placeholder'] = __( 'Votre adresse de livraison', 'sendit-ma-integration' );
-        }
-        if (isset($fields['billing']['billing_phone'])) {
+        if ( isset( $fields['billing']['billing_phone'] ) && 'no' !== get_option( 'sendit_ma_force_phone_required', 'yes' ) ) {
             $fields['billing']['billing_phone']['required'] = true;
         }
-        unset($fields['billing']['billing_company']);
-        unset($fields['billing']['billing_state']);
-        unset($fields['billing']['billing_address_2']);
-        unset($fields['billing']['billing_postcode']);
         return $fields;
     }
 
-    public function save_checkout_district_field( $order, $data ) {
-        $district_id = ( is_array( $data ) && isset( $data['billing_city'] ) ) ? $data['billing_city'] : '';
-        if ( ! empty( $district_id ) ) {
-            $districts = get_option( 'sendit_ma_all_districts_list', [] );
-            $district_name = $districts[ $district_id ] ?? 'N/A';
-            $order->update_meta_data( '_sendit_district_id', $district_id );
-            $order->set_billing_city( $district_name );
+    /**
+     * Valeur initiale de la ville au checkout classique.
+     *
+     * Jusqu'à la 2.2.5, la ville enregistrée dans le compte client était
+     * l'identifiant du district (« 46 »). On le traduit en nom pour qu'il
+     * corresponde à une entrée de la liste.
+     */
+    public function legacy_city_value( $value, $input ) {
+        if ( null !== $value || ! in_array( $input, array( 'billing_city', 'shipping_city' ), true ) || ! function_exists( 'WC' ) || ! WC()->customer ) {
+            return $value;
         }
+        $getter  = 'get_' . $input;
+        $current = (string) WC()->customer->$getter();
+        $names   = Sendit_MA_Orders::districts();
+        if ( ctype_digit( $current ) && isset( $names[ (int) $current ] ) ) {
+            return $names[ (int) $current ];
+        }
+        return $value;
+    }
+
+    /**
+     * Mémorise sur la commande le district de l'adresse de LIVRAISON.
+     */
+    public function save_checkout_district_field( $order, $data ) {
+        $this->remember_destination_district( $order );
+    }
+
+    /**
+     * Enregistre _sendit_district_id pour l'adresse où le colis doit aller.
+     *
+     * @param WC_Order $order Commande dont les adresses sont déjà renseignées.
+     * @return int District retenu, 0 si aucun.
+     */
+    private function remember_destination_district( $order ) {
+        $destination = Sendit_MA_Orders::destination( $order );
+        if ( 'MA' !== $destination['country'] ) {
+            return 0;
+        }
+        $order->update_meta_data( '_sendit_ma_district_group', $destination['group'] );
+        $order->delete_meta_data( '_sendit_district_id' );
+        $district = Sendit_MA_Orders::order_district( $order );
+        if ( $district ) {
+            $order->update_meta_data( '_sendit_district_id', $district );
+        }
+        return $district;
+    }
+
+    /**
+     * La commande en cours de validation partira-t-elle avec Sendit ?
+     *
+     * @param string[] $product_ids Produits du panier.
+     * @param string[] $rate_ids    Tarifs de livraison choisis (« sendit_ma_shipping:3 »).
+     */
+    private function checkout_uses_sendit( $product_ids, $rate_ids ) {
+        if ( ! Sendit_MA_Orders::strategy_covers( $product_ids ) ) {
+            return false;
+        }
+        foreach ( (array) $rate_ids as $rate_id ) {
+            if ( in_array( strtok( (string) $rate_id, ':' ), Sendit_MA_Orders::sendit_method_ids(), true ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Refuse au checkout classique une commande que Sendit ne pourra pas
+     * livrer : téléphone non marocain ou district introuvable. Sans cela, le
+     * marchand ne découvrait le problème qu'au moment de l'envoi.
+     */
+    public function validate_classic_checkout( $data, $errors ) {
+        if ( ! is_array( $data ) || ! function_exists( 'WC' ) || ! WC()->cart || ! WC()->cart->needs_shipping() ) {
+            return;
+        }
+        $product_ids = array();
+        foreach ( WC()->cart->get_cart() as $item ) {
+            $product_ids[] = ! empty( $item['variation_id'] ) ? $item['variation_id'] : $item['product_id'];
+        }
+        if ( ! $this->checkout_uses_sendit( $product_ids, $data['shipping_method'] ?? array() ) ) {
+            return;
+        }
+        $group = ! empty( $data['ship_to_different_address'] ) ? 'shipping' : 'billing';
+        if ( 'MA' !== ( $data[ $group . '_country' ] ?? '' ) ) {
+            return;
+        }
+        if ( ! Sendit_MA_Orders::district_from_value( $data[ $group . '_city' ] ?? '' ) ) {
+            $errors->add( 'sendit_district', __( 'Sélectionnez votre ville / district de livraison dans la liste.', 'sendit-ma-integration' ) );
+        }
+        $phone = ! empty( $data[ $group . '_phone' ] ) ? $data[ $group . '_phone' ] : ( $data['billing_phone'] ?? '' );
+        if ( '' === Sendit_MA_Orders::phone( $phone ) ) {
+            $errors->add( 'sendit_phone', __( 'Indiquez un numéro de téléphone marocain valide (par exemple 06 12 34 56 78) : le livreur en a besoin.', 'sendit-ma-integration' ) );
+        }
+    }
+
+    /**
+     * Même contrôle pour le checkout en blocs, au moment de la commande, et
+     * mémorisation du district de l'adresse de livraison.
+     *
+     * Hook : woocommerce_store_api_checkout_update_order_from_request
+     */
+    public function validate_block_checkout( $order, $request ) {
+        if ( ! $order instanceof WC_Order || 'POST' !== $request->get_method() ) {
+            return;
+        }
+        $district = $this->remember_destination_district( $order );
+
+        $product_ids = array();
+        foreach ( $order->get_items() as $item ) {
+            $product_ids[] = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
+        }
+        $rate_ids = array();
+        foreach ( $order->get_shipping_methods() as $method ) {
+            $rate_ids[] = $method->get_method_id();
+        }
+        if ( ! Sendit_MA_Orders::has_physical_items( $order ) || 'MA' !== Sendit_MA_Orders::destination( $order )['country']
+            || ! $this->checkout_uses_sendit( $product_ids, $rate_ids )
+            || ! class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+            return;
+        }
+        if ( ! $district ) {
+            throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'sendit_district', esc_html__( 'Sélectionnez votre ville / district de livraison dans la liste.', 'sendit-ma-integration' ), 400 );
+        }
+        if ( '' === Sendit_MA_Orders::phone( Sendit_MA_Orders::destination( $order )['phone'] ) ) {
+            throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'sendit_phone', esc_html__( 'Indiquez un numéro de téléphone marocain valide (par exemple 06 12 34 56 78) : le livreur en a besoin.', 'sendit-ma-integration' ), 400 );
+        }
+    }
+
+    /**
+     * Adapte les champs d'adresse marocains quand Sendit s'applique.
+     *
+     * Le district Sendit porte déjà la destination : région et code postal
+     * deviennent facultatifs et sont masqués, et sur le checkout en blocs la
+     * ville native l'est aussi (le champ district la remplit). Seul le Maroc
+     * est concerné. La 2.2.5 masquait ces champs par CSS pour TOUTES les
+     * adresses : un client livré en France ne pouvait plus saisir sa ville.
+     */
+    public function morocco_address_locale( $locale ) {
+        if ( ! is_array( $locale ) || ! $this->sendit_checkout_applies() ) {
+            return $locale;
+        }
+        $morocco = isset( $locale['MA'] ) && is_array( $locale['MA'] ) ? $locale['MA'] : array();
+        $hidden  = array( 'state', 'postcode' );
+        if ( $this->is_block_checkout_context() ) {
+            $hidden[] = 'city';
+        }
+        foreach ( $hidden as $field ) {
+            $current           = isset( $morocco[ $field ] ) && is_array( $morocco[ $field ] ) ? $morocco[ $field ] : array();
+            $morocco[ $field ] = array_merge( $current, array( 'required' => false, 'hidden' => true ) );
+        }
+        $locale['MA'] = $morocco;
+        return $locale;
+    }
+
+    /**
+     * La requête sert-elle le checkout en blocs (la page, ou l'API Store
+     * qu'elle appelle) plutôt que le checkout classique ?
+     */
+    private function is_block_checkout_context() {
+        $uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) : '';
+        if ( false !== strpos( $uri, '/wc/store/' ) ) {
+            return true;
+        }
+        if ( wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+            return false; // wc-ajax du checkout classique, ou autre API.
+        }
+        $post = did_action( 'wp' ) ? get_post() : null;
+        if ( $post instanceof WP_Post && has_shortcode( (string) $post->post_content, 'woocommerce_checkout' ) ) {
+            return false;
+        }
+        if ( $post instanceof WP_Post && has_block( 'woocommerce/checkout', $post ) ) {
+            return true;
+        }
+        $page = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'checkout' ) : 0;
+        return $page > 0 && has_block( 'woocommerce/checkout', $page );
     }
 
     /* -------------------------------------------------------------------
@@ -386,7 +623,7 @@ class Sendit_WooCommerce_Hooks {
     }
 
     public function enqueue_checkout_assets() {
-        if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
+        if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ! $this->sendit_checkout_applies() ) {
             return;
         }
 
@@ -448,6 +685,7 @@ class Sendit_WooCommerce_Hooks {
             'placeholder' => __( 'Recherchez ou sélectionnez un district...', 'sendit-ma-integration' ),
             'noResults'   => __( 'Aucun résultat trouvé', 'sendit-ma-integration' ),
             'searching'   => __( 'Recherche…', 'sendit-ma-integration' ),
+            'cityLabel'   => __( 'Ville', 'sendit-ma-integration' ),
         ) );
     }
 
@@ -474,7 +712,12 @@ class Sendit_WooCommerce_Hooks {
         }
         $registered = true;
 
-        $districts = get_option( 'sendit_ma_all_districts_list', array() );
+        $strategy = get_option( 'sendit_shipping_strategy', 'per_product' );
+        if ( 'disable_all' === $strategy ) {
+            return; // Sendit désactivé : le checkout reste celui de WooCommerce.
+        }
+
+        $districts = Sendit_MA_Orders::districts();
         if ( empty( $districts ) ) {
             return; // Pas de districts synchronisés - rien à proposer.
         }
@@ -488,7 +731,7 @@ class Sendit_WooCommerce_Hooks {
             );
         }
 
-        woocommerce_register_additional_checkout_field( array(
+        $field = array(
             'id'            => 'sendit/district',
             'label'         => __( 'Ville / District de Livraison', 'sendit-ma-integration' ),
             'optionalLabel' => __( 'Ville / District de Livraison', 'sendit-ma-integration' ),
@@ -497,7 +740,54 @@ class Sendit_WooCommerce_Hooks {
             'type'          => 'select',
             'required'      => true,
             'options'       => $options,
-        ) );
+        );
+
+        // WooCommerce 9.9+ sait n'afficher un champ que sous conditions :
+        // adresse au Maroc, panier à expédier (pas un retrait en boutique) et,
+        // en mode « Par produit », contenant un produit Sendit. Avant, le
+        // champ s'imposait à toutes les adresses, y compris à l'étranger.
+        if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '9.9', '>=' ) ) {
+            $cart = array(
+                'needs_shipping'     => array( 'const' => true ),
+                'prefers_collection' => array( 'const' => false ),
+            );
+            if ( 'per_product' === $strategy ) {
+                $marked = $this->marked_product_ids();
+                if ( empty( $marked ) ) {
+                    return; // Aucun produit Sendit : le champ ne servirait jamais.
+                }
+                $cart['items'] = array( 'contains' => array( 'enum' => $marked ) );
+            }
+            $applies = array(
+                'type'       => 'object',
+                'properties' => array(
+                    'cart'     => array(
+                        'type'       => 'object',
+                        'properties' => $cart,
+                        'required'   => array_keys( $cart ),
+                    ),
+                    'customer' => array(
+                        'type'       => 'object',
+                        'properties' => array(
+                            'address' => array(
+                                'type'       => 'object',
+                                'properties' => array( 'country' => array( 'const' => 'MA' ) ),
+                                'required'   => array( 'country' ),
+                            ),
+                        ),
+                        'required'   => array( 'address' ),
+                    ),
+                ),
+                'required'   => array( 'cart', 'customer' ),
+            );
+            $field['required'] = $applies;
+            $field['hidden']   = array(
+                'type' => 'object',
+                'not'  => $applies,
+            );
+        }
+
+        woocommerce_register_additional_checkout_field( $field );
     }
 
     /**
@@ -519,26 +809,30 @@ class Sendit_WooCommerce_Hooks {
             return;
         }
 
-        $districts     = get_option( 'sendit_ma_all_districts_list', array() );
-        $district_id   = intval( $value );
+        $districts     = Sendit_MA_Orders::districts();
+        $district_id   = is_scalar( $value ) ? intval( $value ) : 0;
         $district_name = isset( $districts[ $district_id ] ) ? $districts[ $district_id ] : '';
 
-        if ( '' === $district_name ) {
+        if ( '' === $district_name || ! in_array( $group, array( 'billing', 'shipping' ), true ) ) {
             return; // Valeur invalide - on ne corrompt pas l'adresse.
         }
 
-        // Met à jour la ville du groupe correspondant (billing OU shipping).
-        if ( 'billing' === $group && method_exists( $wc_object, 'set_billing_city' ) ) {
-            $wc_object->set_billing_city( $district_name );
-        } elseif ( 'shipping' === $group && method_exists( $wc_object, 'set_shipping_city' ) ) {
-            $wc_object->set_shipping_city( $district_name );
+        // Une adresse à l'étranger garde la ville saisie par le client.
+        $country_getter = 'get_' . $group . '_country';
+        if ( method_exists( $wc_object, $country_getter ) ) {
+            $country = (string) $wc_object->$country_getter();
+            if ( '' !== $country && 'MA' !== $country ) {
+                return;
+            }
         }
 
-        // _sendit_district_id reflète la destination de livraison.
-        // Le plugin utilise historiquement billing_city comme adresse de livraison,
-        // donc on enregistre la méta lorsque le groupe 'billing' est synchronisé.
-        if ( 'billing' === $group && method_exists( $wc_object, 'update_meta_data' ) ) {
-            $wc_object->update_meta_data( '_sendit_district_id', $district_id );
+        // Met à jour la ville du groupe correspondant (billing OU shipping).
+        // Le district de la commande est retenu à la validation (voir
+        // validate_block_checkout), d'après l'adresse où le colis doit aller :
+        // la 2.2.5 retenait toujours celui de la facturation.
+        $setter = 'set_' . $group . '_city';
+        if ( method_exists( $wc_object, $setter ) ) {
+            $wc_object->$setter( $district_name );
         }
     }
 
@@ -555,7 +849,13 @@ class Sendit_WooCommerce_Hooks {
         if ( ! is_object( $wc_object ) || ! method_exists( $wc_object, 'get_meta' ) ) {
             return $value;
         }
-        $existing = $wc_object->get_meta( '_sendit_district_id' );
+        // Ville déjà connue pour cette adresse, puis district mémorisé par
+        // les versions précédentes (qui ne retenaient que la facturation).
+        $getter   = 'get_' . $group . '_city';
+        $existing = method_exists( $wc_object, $getter ) ? Sendit_MA_Orders::district_from_value( $wc_object->$getter() ) : 0;
+        if ( ! $existing && 'billing' === $group ) {
+            $existing = (int) $wc_object->get_meta( '_sendit_district_id' );
+        }
         return $existing ? (string) $existing : $value;
     }
 
@@ -581,43 +881,28 @@ class Sendit_WooCommerce_Hooks {
         if ( 'no' === get_option( 'sendit_ma_force_phone_required', 'yes' ) ) {
             return $value;
         }
-        // Si Sendit est désactivé globalement, ne pas imposer le téléphone :
-        // la boutique n'expédie alors pas via Sendit.
-        if ( 'disable_all' === get_option( 'sendit_shipping_strategy', 'per_product' ) ) {
+        // Dans l'administration (éditeur de la page Commande, personnalisateur)
+        // et dans l'API des réglages, on rend la valeur réellement enregistrée.
+        // Sinon l'éditeur affiche « obligatoire », et le premier enregistrement
+        // de la page l'écrit en base : le téléphone restait obligatoire même
+        // après la désactivation du plugin.
+        if ( is_admin() || $this->is_settings_rest_request() ) {
+            return $value;
+        }
+        // Sendit désactivé, ou panier sans produit Sendit : on ne touche à rien.
+        if ( ! $this->sendit_checkout_applies() ) {
             return $value;
         }
         return 'required';
     }
 
     /**
-     * Rend le champ « Ville » natif optionnel sur le Block Checkout, puisque la
-     * vraie ville est désormais fournie par notre champ additionnel Sendit. On
-     * masque aussi visuellement le champ via CSS (voir assets/css/sendit-checkout.css).
-     *
-     * Important : on ne touche pas à city sur le checkout CLASSIQUE car
-     * override_checkout_city_field() le remplace déjà par le select Sendit.
-     *
-     * Hook : woocommerce_default_address_fields
+     * Requête de l'éditeur de blocs (API REST du cœur, dont /wp/v2/settings),
+     * par opposition à l'API Store du checkout (/wc/store/).
      */
-    public function make_city_optional_for_blocks( $fields ) {
-        // On ne peut pas distinguer ici block vs classique de manière fiable, mais
-        // sur le classique le champ est de toute façon remplacé par notre select
-        // (donc 'required' n'a pas d'impact). On rend simplement city optionnel.
-        if ( isset( $fields['city'] ) ) {
-            $fields['city']['required'] = false;
-        }
-        if ( isset( $fields['postcode'] ) ) {
-            $fields['postcode']['required'] = false;
-        }
-        // Le Maroc a une liste d'États/régions définie par WooCommerce, et le
-        // Block Checkout refuse d'afficher les options de livraison tant que
-        // l'adresse n'est pas considérée "complète" (state inclus). Comme notre
-        // champ Sendit (district) remplace conceptuellement la ville/région,
-        // on rend state optionnel pour débloquer le calcul des frais.
-        if ( isset( $fields['state'] ) ) {
-            $fields['state']['required'] = false;
-        }
-        return $fields;
+    private function is_settings_rest_request() {
+        $uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) : '';
+        return false !== strpos( $uri, '/wp/v2/' );
     }
 
     /**
@@ -647,9 +932,16 @@ class Sendit_WooCommerce_Hooks {
         foreach ( $packages as $i => $package ) {
             $current_city = $package['destination']['city'] ?? '';
 
-            // Si destination.city est déjà un ID numérique valide (checkout classique
-            // ou commande admin), ne rien changer.
-            if ( is_numeric( $current_city ) && intval( $current_city ) > 0 ) {
+            // Sendit ne livre qu'au Maroc : une adresse à l'étranger garde sa
+            // ville et sa région telles quelles.
+            if ( 'MA' !== ( $package['destination']['country'] ?? '' ) ) {
+                continue;
+            }
+
+            // Si destination.city désigne déjà un district (nom choisi au
+            // checkout classique, identifiant d'une commande admin), ne rien
+            // changer.
+            if ( Sendit_MA_Orders::district_from_value( $current_city ) ) {
                 continue;
             }
 
@@ -699,24 +991,35 @@ class Sendit_WooCommerce_Hooks {
         // l'affichage simultané d'avis non liés (ex. « 0 envoyées » après un
         // précédent envoi en masse alors que l'utilisateur ne fait qu'imprimer).
         $redirect_to = remove_query_arg(
-            array( 'sendit_bulk_sent', 'sendit_bulk_skipped', 'sendit_bulk_errors',
+            array( 'sendit_bulk_sent', 'sendit_bulk_skipped', 'sendit_bulk_errors', 'sendit_bulk_queued',
                    'sendit_bulk_options_updated', 'sendit_bulk_options_synced', 'sendit_bulk_options_errors',
                    'sendit_label_error', 'sendit_label_success', 'sendit_pdf_url' ),
             $redirect_to
         );
         $api_handler = new Sendit_API_Handler();
         $reference_codes = [];
+        $other_account   = 0;
 
         foreach ( $order_ids as $order_id ) {
             $order = wc_get_order( $order_id );
             if ( $order ) {
                 $reference = $order->get_meta( '_sendit_ma_reference', true );
                 if ( ! empty( $reference ) ) {
+                    // Un colis d'un ancien compte Sendit ferait échouer tout
+                    // le lot : on l'écarte et on le signale.
+                    if ( Sendit_MA_Sender::belongs_to_other_account( $order ) ) {
+                        $other_account++;
+                        continue;
+                    }
                     $reference_codes[] = $reference;
                 }
             }
         }
-        
+
+        if ( empty( $reference_codes ) && $other_account ) {
+            return add_query_arg( 'sendit_label_error', rawurlencode( Sendit_MA_Sender::other_account_error()->get_error_message() ), $redirect_to );
+        }
+
         if ( empty( $reference_codes ) ) {
             // La notice doit voyager dans l'URL : WordPress redirige juste après
             // ce filtre, donc un add_action( 'admin_notices' ) serait perdu.
@@ -746,8 +1049,15 @@ class Sendit_WooCommerce_Hooks {
                 if ( ! empty( $_GET['sendit_pdf_url'] ) ) {
                     // L'URL vient d'un aller-retour de redirection : on la
                     // déslashe et on la valide avant de la rendre cliquable.
-                    $pdf_url = esc_url( urldecode( sanitize_text_field( wp_unslash( $_GET['sendit_pdf_url'] ) ) ) );
-                    
+                    $pdf_url = esc_url_raw( urldecode( sanitize_text_field( wp_unslash( $_GET['sendit_pdf_url'] ) ) ) );
+
+                    // N'importe qui peut construire ce lien : sans ce contrôle,
+                    // un lien piégé envoyé à un administrateur affichait un
+                    // bouton « Télécharger les étiquettes » vers un autre site.
+                    if ( ! Sendit_API_Handler::is_sendit_url( $pdf_url ) ) {
+                        return;
+                    }
+
                     echo '<div class="notice notice-success is-dismissible" style="display:flex; justify-content: space-between; align-items: center;">';
                     echo '  <p style="margin: 0;">' . esc_html__( 'Le PDF des étiquettes a été généré avec succès.', 'sendit-ma-integration' ) . '</p>';
                     echo '  <a href="' . esc_url( $pdf_url ) . '" target="_blank" class="button button-primary" style="margin-left: 15px;">' . esc_html__( 'Télécharger les étiquettes', 'sendit-ma-integration' ) . '</a>';
@@ -836,6 +1146,9 @@ class Sendit_WooCommerce_Hooks {
                     $order->get_order_number()
                 )
             );
+        }
+        if ( Sendit_MA_Sender::belongs_to_other_account( $order ) ) {
+            $this->redirect_with_label_error( $referer, Sendit_MA_Sender::other_account_error()->get_error_message() );
         }
         $api_handler = new Sendit_API_Handler();
         $pdf_url = $api_handler->get_labels_pdf_url( array( $reference ) );
@@ -959,12 +1272,21 @@ class Sendit_WooCommerce_Hooks {
                 continue;
             }
 
-            $order->update_meta_data( $config['meta'], $config['value'] );
-            $order->save();
-            $updated_local++;
-
+            // Commande pas encore envoyée : l'option sera transmise à la
+            // création du colis.
             $sendit_code = $order->get_meta( '_sendit_ma_reference', true );
             if ( empty( $sendit_code ) ) {
+                $order->update_meta_data( $config['meta'], $config['value'] );
+                $order->save();
+                $updated_local++;
+                continue;
+            }
+
+            // Colis déjà créé : la commande ne change qu'une fois Sendit
+            // d'accord. Avant, elle affichait la nouvelle valeur même quand
+            // la mise à jour avait échoué chez Sendit.
+            if ( Sendit_MA_Sender::belongs_to_other_account( $order ) ) {
+                $errors[] = sprintf( '#%s : %s', $order->get_order_number(), Sendit_MA_Sender::other_account_error()->get_error_message() );
                 continue;
             }
 
@@ -983,6 +1305,8 @@ class Sendit_WooCommerce_Hooks {
                 $order->save();
             } else {
                 $synced_remote++;
+                $updated_local++;
+                $order->update_meta_data( $config['meta'], $config['value'] );
                 $order->add_order_note( sprintf(
                     /* translators: 1: parcel option name, 2: the value it was set to. */
                     __( '✔ Sendit.ma : option mise à jour en masse (%1$s = %2$s).', 'sendit-ma-integration' ),
@@ -1093,15 +1417,10 @@ class Sendit_WooCommerce_Hooks {
         wp_nonce_field( 'sendit_ma_save_order_options', 'sendit_ma_nonce' );
 
         // NOUVEAU : Sélecteur de district Sendit modifiable depuis la commande.
-        $all_districts        = get_option( 'sendit_ma_all_districts_list', array() );
-        $current_district_id  = (int) $order->get_meta( '_sendit_district_id', true );
-        if ( ! $current_district_id ) {
-            // Fallback : si billing_city est numérique, on l'utilise.
-            $billing_city = (string) $order->get_billing_city();
-            if ( is_numeric( $billing_city ) ) {
-                $current_district_id = intval( $billing_city );
-            }
-        }
+        // Il présélectionne le district que l'envoi utilisera réellement,
+        // celui de l'adresse de LIVRAISON.
+        $all_districts        = Sendit_MA_Orders::districts();
+        $current_district_id  = Sendit_MA_Orders::order_district( $order );
 
         if ( ! empty( $all_districts ) ) {
             echo '<p><label for="sendit_ma_district_id"><strong>' . esc_html__( 'District Sendit :', 'sendit-ma-integration' ) . '</strong></label><br />';
@@ -1116,7 +1435,7 @@ class Sendit_WooCommerce_Hooks {
                 );
             }
             echo '</select>';
-            echo '<small style="display:block;color:#666;margin-top:4px;">' . esc_html__( 'Modifie le district utilisé par Sendit. Mettra aussi à jour la ville de facturation.', 'sendit-ma-integration' ) . '</small>';
+            echo '<small style="display:block;color:#666;margin-top:4px;">' . esc_html__( 'Modifie le district utilisé par Sendit pour l\'adresse de livraison, et la ville de cette adresse.', 'sendit-ma-integration' ) . '</small>';
             echo '</p>';
         } else {
             echo '<p><em>' . esc_html__( 'Aucun district synchronisé. Synchronisez la liste depuis les réglages Sendit.', 'sendit-ma-integration' ) . '</em></p>';
@@ -1125,11 +1444,49 @@ class Sendit_WooCommerce_Hooks {
         // NOUVEAU : Bouton « Envoyer à Sendit » directement depuis la commande.
         $sendit_code_inline = $order->get_meta( '_sendit_ma_reference', true );
         if ( empty( $sendit_code_inline ) ) {
+            $state = (string) $order->get_meta( '_sendit_ma_creation_state', true );
+            if ( in_array( $state, array( 'sending', 'unknown' ), true ) ) {
+                echo '<p style="padding:6px;background:#fcf9e8;border-left:3px solid #dba617;font-size:12px;">' . esc_html__( 'Le dernier envoi est resté sans réponse de Sendit. Le prochain envoi vérifiera d\'abord chez Sendit si le colis existe, pour ne pas le créer deux fois.', 'sendit-ma-integration' ) . '</p>';
+            }
+            if ( $order->get_meta( '_sendit_ma_job', true ) ) {
+                echo '<p style="padding:6px;background:#f0f6fc;border-left:3px solid #2271b1;font-size:12px;">' . esc_html__( 'Envoi à Sendit programmé en arrière-plan.', 'sendit-ma-integration' ) . '</p>';
+            }
+
+            // Montant à encaisser : calculé, ou saisi à la main (acompte,
+            // paiement partiel, commande en devise étrangère…).
+            $override = $order->get_meta( '_sendit_ma_cod_amount', true );
+            $computed = is_numeric( $override ) ? null : Sendit_MA_Orders::collection_amount( $order );
+            if ( null === $computed ) {
+                $why = __( 'saisi à la main', 'sendit-ma-integration' );
+            } elseif ( Sendit_MA_Orders::is_prepaid( $order ) ) {
+                $why = __( 'commande déjà payée en ligne', 'sendit-ma-integration' );
+            } elseif ( (float) $order->get_total_refunded() > 0 ) {
+                $why = __( 'total moins les remboursements', 'sendit-ma-integration' );
+            } else {
+                $why = __( 'total de la commande', 'sendit-ma-integration' );
+            }
+            echo '<p><label for="sendit_ma_cod_amount"><strong>' . esc_html__( 'Montant à encaisser (MAD) :', 'sendit-ma-integration' ) . '</strong></label><br />';
+            printf(
+                '<input type="number" min="0" step="0.01" id="sendit_ma_cod_amount" name="sendit_ma_cod_amount" value="%1$s" placeholder="%2$s" style="width:100%%;" />',
+                esc_attr( is_numeric( $override ) ? wc_format_decimal( $override, 2 ) : '' ),
+                esc_attr( wc_format_decimal( (float) $computed, 2 ) )
+            );
+            /* translators: %s: where the amount comes from, e.g. "total de la commande". */
+            echo '<small style="display:block;color:#666;margin-top:4px;">' . esc_html( sprintf( __( 'Vide = automatique (%s).', 'sendit-ma-integration' ), $why ) ) . '</small></p>';
+
             $send_url = wp_nonce_url(
                 add_query_arg( array( 'action' => 'sendit_ma_send_single', 'order_id' => $order_id ), admin_url( 'admin.php' ) ),
                 'sendit_ma_send_single_' . $order_id
             );
             echo '<p><a href="' . esc_url( $send_url ) . '" class="button button-primary" style="width:100%;text-align:center;">' . esc_html__( '🚚 Envoyer à Sendit.ma', 'sendit-ma-integration' ) . '</a></p>';
+
+            // Colis créé depuis l'espace Sendit, ou envoi resté sans réponse :
+            // le marchand peut rattacher un colis existant au lieu d'en créer un.
+            echo '<details style="margin-bottom:10px;"><summary>' . esc_html__( 'Rattacher un colis existant', 'sendit-ma-integration' ) . '</summary>';
+            echo '<p><label for="sendit_ma_attach_code">' . esc_html__( 'Code du colis (vérifié auprès de Sendit) :', 'sendit-ma-integration' ) . '</label><br />';
+            echo '<input type="text" id="sendit_ma_attach_code" name="sendit_ma_attach_code" maxlength="64" style="width:100%;" autocomplete="off" /></p>';
+            echo '<small style="display:block;color:#666;">' . esc_html__( 'Enregistrez la commande pour rattacher le colis. Sa référence ou son téléphone doit correspondre à cette commande.', 'sendit-ma-integration' ) . '</small>';
+            echo '</details>';
         } else {
             echo '<p style="padding:6px;background:#e7f5ea;border-left:3px solid #46b450;"><strong>' . esc_html__( 'Code Sendit :', 'sendit-ma-integration' ) . '</strong> ' . esc_html( $sendit_code_inline ) . '</p>';
 
@@ -1203,16 +1560,37 @@ class Sendit_WooCommerce_Hooks {
         // NOUVEAU : Sauvegarde du district modifiable.
         if ( isset( $_POST['sendit_ma_district_id'] ) ) {
             $new_district_id = intval( $_POST['sendit_ma_district_id'] );
-            $all_districts   = get_option( 'sendit_ma_all_districts_list', array() );
+            $all_districts   = Sendit_MA_Orders::districts();
             if ( $new_district_id > 0 && isset( $all_districts[ $new_district_id ] ) ) {
-                $order->update_meta_data( '_sendit_district_id', $new_district_id );
-                // Aligne aussi billing_city pour rester cohérent avec le reste du plugin.
-                $order->set_billing_city( $all_districts[ $new_district_id ] );
-                $changed = true;
+                // N'enregistrer que si le marchand a réellement changé le
+                // district : le sélecteur est soumis à chaque mise à jour de
+                // la commande, et figer ici le district calculé empêcherait
+                // une correction ultérieure de l'adresse de le mettre à jour.
+                if ( $new_district_id !== Sendit_MA_Orders::order_district( $order ) ) {
+                    $order->update_meta_data( '_sendit_district_id', $new_district_id );
+                    $order->update_meta_data( '_sendit_ma_district_group', 'admin' );
+                    // Aligne la ville de l'adresse où le colis doit aller.
+                    $setter = 'set_' . Sendit_MA_Orders::destination( $order )['group'] . '_city';
+                    $order->$setter( $all_districts[ $new_district_id ] );
+                    $changed = true;
+                }
             } elseif ( $new_district_id === 0 ) {
                 $order->delete_meta_data( '_sendit_district_id' );
+                $order->delete_meta_data( '_sendit_ma_district_group' );
                 $changed = true;
             }
+        }
+
+        // Montant à encaisser saisi à la main (vide = calcul automatique).
+        if ( isset( $_POST['sendit_ma_cod_amount'] ) && empty( $order->get_meta( '_sendit_ma_reference', true ) ) ) {
+            $amount = sanitize_text_field( wp_unslash( $_POST['sendit_ma_cod_amount'] ) );
+            $amount = str_replace( ',', '.', trim( $amount ) );
+            if ( '' === $amount ) {
+                $order->delete_meta_data( '_sendit_ma_cod_amount' );
+            } elseif ( is_numeric( $amount ) && (float) $amount >= 0 ) {
+                $order->update_meta_data( '_sendit_ma_cod_amount', wc_format_decimal( $amount, 2 ) );
+            }
+            $changed = true;
         }
 
         if ( isset( $_POST['sendit_ma_allow_try_order'] ) ) {
@@ -1236,6 +1614,16 @@ class Sendit_WooCommerce_Hooks {
             $order->save();
         }
 
+        // Rattachement d'un colis existant, saisi par son code.
+        $attach_code = isset( $_POST['sendit_ma_attach_code'] ) ? sanitize_text_field( wp_unslash( $_POST['sendit_ma_attach_code'] ) ) : '';
+        if ( '' !== $attach_code && empty( $order->get_meta( '_sendit_ma_reference', true ) ) ) {
+            $attached = Sendit_MA_Sender::attach_existing( $order, $attach_code );
+            if ( is_wp_error( $attached ) && class_exists( 'WC_Admin_Meta_Boxes' ) ) {
+                WC_Admin_Meta_Boxes::add_error( __( 'Sendit.ma :', 'sendit-ma-integration' ) . ' ' . $attached->get_error_message() );
+            }
+            $order = wc_get_order( $order_id );
+        }
+
         // Synchronisation optionnelle vers Sendit pour les colis déjà créés.
         if ( $changed && ! empty( $_POST['sendit_ma_sync_options_now'] ) ) {
             $sendit_code = $order->get_meta( '_sendit_ma_reference', true );
@@ -1244,7 +1632,9 @@ class Sendit_WooCommerce_Hooks {
                 $allow_open = Sendit_API_Handler::resolve_order_flag( $order, '_sendit_ma_allow_open_order', 'sendit_ma_default_allow_open' );
 
                 $api_handler = new Sendit_API_Handler();
-                $result = $api_handler->update_delivery_options( $sendit_code, $allow_try, $allow_open );
+                $result = Sendit_MA_Sender::belongs_to_other_account( $order )
+                    ? Sendit_MA_Sender::other_account_error()
+                    : $api_handler->update_delivery_options( $sendit_code, $allow_try, $allow_open );
 
                 if ( is_wp_error( $result ) ) {
                     $order->add_order_note( __( '❌ Sendit.ma : échec de la mise à jour des options du colis : ', 'sendit-ma-integration' ) . $result->get_error_message() );
@@ -1267,26 +1657,28 @@ class Sendit_WooCommerce_Hooks {
     
     /**
      * Filtre les tarifs de livraison pour n'afficher que "Sendit" ou "Autres".
+     *
+     * Quand Sendit s'applique au panier, les autres transporteurs payants
+     * sont masqués (sauf si les réglages demandent de les garder), mais plus
+     * la livraison gratuite ni le retrait en boutique. La 2.2.5 ne laissait
+     * que le tarif Sendit : impossible d'offrir la livraison, même au-delà du
+     * seuil configuré dans WooCommerce. Quand la livraison gratuite est
+     * disponible, c'est elle qui remplace le tarif Sendit payant ; la commande
+     * est quand même livrée par Sendit.
+     *
+     * Une livraison hors du Maroc n'est jamais filtrée : Sendit n'y livre pas,
+     * et la 2.2.5 y supprimait toutes les méthodes, si bien qu'un client à
+     * l'étranger n'avait plus aucune option de livraison.
      */
     public function hide_other_shipping_methods( $rates, $package ) {
-        
+        if ( ! is_array( $rates ) ) {
+            return $rates;
+        }
+        $country = $package['destination']['country'] ?? '';
+
         // 1. Vérifier si le panier nécessite les frais Sendit.ma
         // (Cette fonction vérifie maintenant la stratégie globale)
-        if ( $this->cart_requires_sendit_fee( $package ) ) {
-            
-            // OUI, garder UNIQUEMENT le tarif Sendit
-            $sendit_rate = null;
-            foreach ( $rates as $rate_id => $rate ) {
-                if ( 'sendit_ma_shipping' === $rate->get_method_id() ) {
-                    $sendit_rate = $rate;
-                    break;
-                }
-            }
-            // Retourner un tableau avec seulement le tarif Sendit
-            return ( $sendit_rate ) ? array( $sendit_rate->get_id() => $sendit_rate ) : array();
-
-        } else {
-            
+        if ( 'MA' !== $country || ! $this->cart_requires_sendit_fee( $package ) ) {
             // NON, garder TOUS les tarifs SAUF Sendit
             foreach ( $rates as $rate_id => $rate ) {
                 if ( 'sendit_ma_shipping' === $rate->get_method_id() ) {
@@ -1295,6 +1687,28 @@ class Sendit_WooCommerce_Hooks {
             }
             return $rates;
         }
+
+        $has_free   = false;
+        foreach ( $rates as $rate ) {
+            if ( 'free_shipping' === $rate->get_method_id() ) {
+                $has_free = true;
+                break;
+            }
+        }
+        $show_other = 'show' === get_option( 'sendit_ma_other_methods', 'hide' );
+
+        $kept = array();
+        foreach ( $rates as $rate_id => $rate ) {
+            $method = $rate->get_method_id();
+            if ( 'sendit_ma_shipping' === $method ) {
+                if ( ! $has_free ) {
+                    $kept[ $rate_id ] = $rate;
+                }
+            } elseif ( 'free_shipping' === $method || in_array( $method, Sendit_MA_Orders::PICKUP_METHODS, true ) || $show_other ) {
+                $kept[ $rate_id ] = $rate;
+            }
+        }
+        return $kept;
     }
 
     /* -------------------------------------------------------------------
@@ -1333,7 +1747,9 @@ class Sendit_WooCommerce_Hooks {
 
         $sent    = 0;
         $skipped = 0;
+        $queued  = 0;
         $errors  = array();
+        $started = microtime( true );
 
         foreach ( (array) $order_ids as $order_id ) {
             $order = wc_get_order( $order_id );
@@ -1347,8 +1763,21 @@ class Sendit_WooCommerce_Hooks {
                 continue;
             }
 
+            // Une sélection de plusieurs dizaines de commandes dépassait le
+            // temps d'exécution PHP de la plupart des hébergeurs (30 s) :
+            // la requête était coupée au milieu, en laissant des envois sans
+            // réponse. Passé 20 s, le reste est confié à la file de tâches.
+            if ( microtime( true ) - $started > 20 && Sendit_MA_Jobs::queue( $order->get_id(), 'bulk' ) ) {
+                $queued++;
+                continue;
+            }
+
             $result = $this->create_sendit_delivery_for_order( $order, 'bulk' );
             if ( is_wp_error( $result ) ) {
+                if ( 'sendit_already_sent' === $result->get_error_code() ) {
+                    $skipped++;
+                    continue;
+                }
                 $errors[] = sprintf( '#%s : %s', $order->get_order_number(), $result->get_error_message() );
             } else {
                 $sent++;
@@ -1359,6 +1788,7 @@ class Sendit_WooCommerce_Hooks {
             'sendit_bulk_sent'    => $sent,
             'sendit_bulk_skipped' => $skipped,
             'sendit_bulk_errors'  => count( $errors ),
+            'sendit_bulk_queued'  => $queued,
         ), $redirect_to );
 
         if ( ! empty( $errors ) ) {
@@ -1392,6 +1822,15 @@ class Sendit_WooCommerce_Hooks {
             __( 'Sendit.ma : %1$d commande(s) envoyée(s), %2$d ignorée(s) (déjà envoyée(s)), %3$d erreur(s).', 'sendit-ma-integration' ),
             $sent, $skipped, $errors
         ) );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Compteur affiché après la redirection de l'action groupée, réduit à un entier.
+        $queued = intval( $_GET['sendit_bulk_queued'] ?? 0 );
+        if ( $queued > 0 ) {
+            echo ' ' . esc_html( sprintf(
+                /* translators: %d: number of orders sent in the background. */
+                __( '%d autre(s) commande(s) partent en arrière-plan dans quelques instants (voir les notes de commande).', 'sendit-ma-integration' ),
+                $queued
+            ) );
+        }
         echo '</p>';
 
         if ( $errors > 0 ) {

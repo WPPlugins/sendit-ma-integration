@@ -41,12 +41,11 @@ class Sendit_Admin_Settings {
      * propre option : on n'en conserve qu'un condensé.
      */
     private static function keys_fingerprint() {
-        $public = (string) get_option( 'sendit_public_key' );
-        $secret = (string) get_option( 'sendit_secret_key' );
-        if ( '' === $public || '' === $secret ) {
+        $keys = Sendit_MA_Orders::keys();
+        if ( '' === $keys['public_key'] || '' === $keys['secret_key'] ) {
             return '';
         }
-        return md5( $public . '|' . $secret );
+        return md5( $keys['public_key'] . '|' . $keys['secret_key'] );
     }
 
     /**
@@ -175,8 +174,14 @@ class Sendit_Admin_Settings {
             'default'           => '',
         ] );
         register_setting( 'sendit_ma_integration_settings', 'sendit_secret_key', [
-            'sanitize_callback' => array( $this, 'sanitize_api_key' ),
+            'sanitize_callback' => array( $this, 'sanitize_secret_key' ),
             'default'           => '',
+        ] );
+
+        // Autres méthodes de livraison quand Sendit s'applique au panier.
+        register_setting( 'sendit_ma_integration_settings', 'sendit_ma_other_methods', [
+            'sanitize_callback' => array( $this, 'sanitize_other_methods' ),
+            'default'           => 'hide',
         ] );
         register_setting( 'sendit_ma_integration_settings', 'sendit_default_pickup_district_id', [
             'sanitize_callback' => array( $this, 'sanitize_district_id' ),
@@ -224,12 +229,20 @@ class Sendit_Admin_Settings {
         
         // Champ: Secret Key
         add_settings_field('sendit_secret_key_field', __( 'Secret Key (Clé Secrète)', 'sendit-ma-integration' ), array( $this, 'render_text_element_cb' ), 'sendit-ma-settings', 'sendit_ma_section_developers', ['label_for' => 'sendit_secret_key', 'option_name' => 'sendit_secret_key', 'type' => 'password']);
-        
+
         // NOUVEAU CHAMP : Stratégie d'activation
         add_settings_field(
             'sendit_shipping_strategy_field',
             __( 'Mode d\'activation Sendit', 'sendit-ma-integration' ),
-            array( $this, 'render_shipping_strategy_cb' ), 
+            array( $this, 'render_shipping_strategy_cb' ),
+            'sendit-ma-settings',
+            'sendit_ma_section_developers'
+        );
+
+        add_settings_field(
+            'sendit_ma_other_methods_field',
+            __( 'Autres méthodes de livraison', 'sendit-ma-integration' ),
+            array( $this, 'render_other_methods_cb' ),
             'sendit-ma-settings',
             'sendit_ma_section_developers'
         );
@@ -351,6 +364,25 @@ class Sendit_Admin_Settings {
             return '';
         }
         return trim( sanitize_text_field( (string) $value ) );
+    }
+
+    /**
+     * Sanitise la clé secrète.
+     *
+     * La clé enregistrée n'est plus réaffichée dans la page (elle figurait
+     * en clair dans le code HTML, même dans un champ masqué) : un champ laissé
+     * vide signifie donc « garder la clé actuelle ».
+     */
+    public function sanitize_secret_key( $value ) {
+        $value = $this->sanitize_api_key( $value );
+        if ( '' === $value ) {
+            return (string) get_option( 'sendit_secret_key', '' );
+        }
+        return $value;
+    }
+
+    public function sanitize_other_methods( $value ) {
+        return ( 'show' === $value ) ? 'show' : 'hide';
     }
 
     /**
@@ -531,6 +563,14 @@ class Sendit_Admin_Settings {
                                         <span class="dashicons dashicons-admin-page"></span>
                                     </button>
                                 </div>
+                                <?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Simple affichage après redirection. ?>
+                                <?php if ( isset( $_GET['sendit_webhook_rotated'] ) ) : ?>
+                                    <p style="color:#00a32a;"><strong><?php esc_html_e( 'Nouvelle URL générée. Collez-la maintenant dans votre compte Sendit : l\'ancienne cessera de fonctionner dans 15 minutes.', 'sendit-ma-integration' ); ?></strong></p>
+                                <?php endif; ?>
+                                <p class="description"><?php esc_html_e( 'Cette URL contient un secret. Si elle a été partagée par erreur, générez-en une nouvelle.', 'sendit-ma-integration' ); ?></p>
+                                <p>
+                                    <a class="button sendit-confirm" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sendit_ma_rotate_webhook' ), 'sendit_ma_rotate_webhook' ) ); ?>" data-confirm="<?php esc_attr_e( 'Générer une nouvelle URL ? Il faudra la coller dans votre compte Sendit.', 'sendit-ma-integration' ); ?>"><?php esc_html_e( 'Générer une nouvelle URL', 'sendit-ma-integration' ); ?></a>
+                                </p>
                             </div>
                         </div>
 
@@ -560,6 +600,7 @@ class Sendit_Admin_Settings {
         ?>
         <p id="<?php echo esc_attr( $args['id'] ); ?>">
             <?php esc_html_e( 'Permet de créer automatiquement le colis Sendit dès qu\'une commande passe à l\'un des statuts cochés. Pratique notamment depuis l\'application mobile WooCommerce où les actions personnalisées ne sont pas disponibles.', 'sendit-ma-integration' ); ?>
+            <?php esc_html_e( 'L\'envoi part en arrière-plan quelques secondes plus tard, et ne concerne que les commandes livrées au Maroc par Sendit ou en livraison gratuite (pas les retraits en boutique ni les autres transporteurs).', 'sendit-ma-integration' ); ?>
         </p>
         <?php
     }
@@ -684,6 +725,26 @@ class Sendit_Admin_Settings {
     }
 
     /**
+     * Rendu du choix des autres méthodes de livraison.
+     */
+    public function render_other_methods_cb() {
+        $value = get_option( 'sendit_ma_other_methods', 'hide' );
+        ?>
+        <select name="sendit_ma_other_methods" id="sendit_ma_other_methods">
+            <option value="hide" <?php selected( $value, 'hide' ); ?>>
+                <?php esc_html_e( 'Masquer les autres transporteurs payants', 'sendit-ma-integration' ); ?>
+            </option>
+            <option value="show" <?php selected( $value, 'show' ); ?>>
+                <?php esc_html_e( 'Les proposer à côté de Sendit', 'sendit-ma-integration' ); ?>
+            </option>
+        </select>
+        <p class="description">
+            <?php esc_html_e( 'Quand Sendit s\'applique au panier. La livraison gratuite et le retrait en boutique de WooCommerce restent toujours proposés ; quand la livraison gratuite est disponible, elle remplace le tarif Sendit et la commande est quand même livrée par Sendit.', 'sendit-ma-integration' ); ?>
+        </p>
+        <?php
+    }
+
+    /**
      * Affiche le champ <select> pour le district de ramassage DYNAMIQUEMENT.
      */
     public function render_dynamic_pickup_select_cb( $args ) {
@@ -728,15 +789,39 @@ class Sendit_Admin_Settings {
         $option_name = $args['option_name'];
         $type = $args['type'] ?? 'text';
         $description = $args['description'] ?? '';
-        
-        $value = get_option( $option_name );
+
+        // Clés définies dans wp-config.php : elles priment, le champ n'est
+        // qu'informatif.
+        $constants = array(
+            'sendit_public_key' => 'SENDIT_MA_PUBLIC_KEY',
+            'sendit_secret_key' => 'SENDIT_MA_SECRET_KEY',
+        );
+        if ( isset( $constants[ $option_name ] ) && defined( $constants[ $option_name ] ) ) {
+            printf(
+                '<input type="text" id="%1$s" class="regular-text" value="%2$s" disabled="disabled" /><p class="description">%3$s</p>',
+                esc_attr( $option_name ),
+                esc_attr( 'sendit_secret_key' === $option_name ? '••••••••••••' : (string) constant( $constants[ $option_name ] ) ),
+                /* translators: %s: PHP constant name. */
+                esc_html( sprintf( __( 'Définie dans wp-config.php (%s).', 'sendit-ma-integration' ), $constants[ $option_name ] ) )
+            );
+            return;
+        }
+
+        // La clé secrète enregistrée n'est jamais renvoyée au navigateur.
+        $is_secret   = ( 'sendit_secret_key' === $option_name );
+        $value       = $is_secret ? '' : get_option( $option_name );
+        $placeholder = ( $is_secret && '' !== (string) get_option( $option_name ) )
+            ? __( 'Enregistrée — laissez vide pour la conserver', 'sendit-ma-integration' )
+            : '';
         ?>
-        <input 
-            type="<?php echo esc_attr( $type ); ?>" 
-            id="<?php echo esc_attr( $option_name ); ?>" 
-            name="<?php echo esc_attr( $option_name ); ?>" 
+        <input
+            type="<?php echo esc_attr( $type ); ?>"
+            id="<?php echo esc_attr( $option_name ); ?>"
+            name="<?php echo esc_attr( $option_name ); ?>"
             value="<?php echo esc_attr( $value ); ?>"
+            placeholder="<?php echo esc_attr( $placeholder ); ?>"
             class="regular-text"
+            autocomplete="<?php echo $is_secret ? 'new-password' : 'off'; ?>"
         />
         <?php if ( ! empty( $description ) ) : ?>
             <p class="description"><?php echo esc_html( $description ); ?></p>
@@ -747,6 +832,33 @@ class Sendit_Admin_Settings {
     /* -------------------------------------------------------------------
      * CALLBACKS AJAX
      * ------------------------------------------------------------------- */
+
+    /**
+     * Clés à tester : celles du formulaire, complétées par les clés en
+     * vigueur. Le champ de la clé secrète est vide quand une clé est déjà
+     * enregistrée (elle n'est plus réaffichée), et les clés définies dans
+     * wp-config.php priment toujours sur le formulaire.
+     *
+     * Appelée uniquement depuis les callbacks AJAX ci-dessous, après
+     * check_ajax_referer().
+     */
+    private static function posted_keys() {
+        $current = Sendit_MA_Orders::keys();
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce vérifié par l'appelant.
+        $public = isset( $_POST['public_key'] ) ? sanitize_text_field( wp_unslash( $_POST['public_key'] ) ) : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Idem.
+        $secret = isset( $_POST['secret_key'] ) ? sanitize_text_field( wp_unslash( $_POST['secret_key'] ) ) : '';
+        if ( defined( 'SENDIT_MA_PUBLIC_KEY' ) || '' === trim( $public ) ) {
+            $public = $current['public_key'];
+        }
+        if ( defined( 'SENDIT_MA_SECRET_KEY' ) || '' === trim( $secret ) ) {
+            $secret = $current['secret_key'];
+        }
+        return array(
+            'public_key' => trim( $public ),
+            'secret_key' => trim( $secret ),
+        );
+    }
 
     /**
      * Handle de l'AJAX pour tester la connexion API.
@@ -761,8 +873,9 @@ class Sendit_Admin_Settings {
             return;
         }
 
-        $public_key = isset( $_POST['public_key'] ) ? sanitize_text_field( wp_unslash( $_POST['public_key'] ) ) : '';
-        $secret_key = isset( $_POST['secret_key'] ) ? sanitize_text_field( wp_unslash( $_POST['secret_key'] ) ) : '';
+        $keys       = self::posted_keys();
+        $public_key = $keys['public_key'];
+        $secret_key = $keys['secret_key'];
 
         if ( empty( $public_key ) || empty( $secret_key ) ) {
             wp_send_json_error( array( 'message' => __( 'Les clés API ne peuvent pas être vides.', 'sendit-ma-integration' ) ) );
@@ -793,8 +906,9 @@ class Sendit_Admin_Settings {
         // Permet la synchronisation à la 1ère fois sans avoir à "Sauvegarder les changements" :
         // si le formulaire envoie des clés, on les utilise en priorité.
         $test_keys = [];
-        $posted_public = isset( $_POST['public_key'] ) ? sanitize_text_field( wp_unslash( $_POST['public_key'] ) ) : '';
-        $posted_secret = isset( $_POST['secret_key'] ) ? sanitize_text_field( wp_unslash( $_POST['secret_key'] ) ) : '';
+        $posted    = self::posted_keys();
+        $posted_public = $posted['public_key'];
+        $posted_secret = $posted['secret_key'];
         if ( ! empty( $posted_public ) && ! empty( $posted_secret ) ) {
             $test_keys = [
                 'public_key' => $posted_public,

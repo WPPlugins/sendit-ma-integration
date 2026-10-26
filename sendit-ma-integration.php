@@ -3,7 +3,7 @@
  * Plugin Name:       Sendit.ma for WooCommerce
  * Plugin URI:        https://plugins.sendit.ma/woocommerce
  * Description:       Automatise la création des livraisons via l'API Sendit.ma et gère les mises à jour de statut par Webhook.
- * Version:           2.2.5
+ * Version:           2.2.6
  * Author:            sendit.ma
  * Author URI:        https://www.sendit.ma
  * License:           GPL2
@@ -14,7 +14,7 @@
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
  * WC requires at least: 6.0
- * WC tested up to:   11.1
+ * WC tested up to:   11.2
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 define( 'SENDIT_MA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SENDIT_MA_PLUGIN_FILE', __FILE__ );
-define( 'SENDIT_MA_VERSION', '2.2.5' );
+define( 'SENDIT_MA_VERSION', '2.2.6' );
 
 
 /**
@@ -100,7 +100,10 @@ function sendit_ma_run_plugin() {
     }
 
     // 2. Charger tous les fichiers de classe nécessaires
+    require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-orders.php';
     require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-api-handler.php';
+    require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-sender.php';
+    require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-jobs.php';
     require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-webhook-handler.php';
     require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-admin-settings.php';
     require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-woocommerce-hooks.php';
@@ -110,6 +113,8 @@ function sendit_ma_run_plugin() {
     // 3. Initialiser les classes (Démarrer le plugin)
     new Sendit_Admin_Settings();
     new Sendit_WooCommerce_Hooks();
+    Sendit_MA_Jobs::init();
+    Sendit_MA_Webhook_Handler::init();
 
     // 4. Enregistrer le point de terminaison (endpoint) du Webhook
     add_action( 'woocommerce_api_sendit_ma_webhook', array( 'Sendit_MA_Webhook_Handler', 'handle_webhook' ) );
@@ -152,7 +157,11 @@ add_action( 'sendit_ma_activate_tasks', 'sendit_ma_schedule_district_refresh' );
 add_action( 'init', 'sendit_ma_schedule_district_refresh' );
 
 function sendit_ma_do_district_refresh() {
-    if ( ! get_option( 'sendit_public_key' ) || ! get_option( 'sendit_secret_key' ) ) {
+    if ( ! class_exists( 'Sendit_MA_Orders' ) ) {
+        require_once SENDIT_MA_PLUGIN_DIR . 'includes/class-sendit-orders.php';
+    }
+    $keys = Sendit_MA_Orders::keys();
+    if ( '' === $keys['public_key'] || '' === $keys['secret_key'] ) {
         return; // Plugin pas encore configuré : rien à synchroniser.
     }
     if ( ! class_exists( 'Sendit_API_Handler' ) ) {
@@ -199,6 +208,57 @@ register_activation_hook( __FILE__, 'sendit_ma_activate' );
  */
 function sendit_ma_deactivate() {
     delete_transient( 'sendit_ma_access_token' );
+    delete_transient( 'sendit_ma_marked_products' );
     wp_clear_scheduled_hook( 'sendit_ma_refresh_districts' );
+    // Les envois encore en file ne doivent pas partir une fois le plugin
+    // désactivé (Action Scheduler les exécuterait sans personne pour les
+    // traiter, et les marquerait en échec).
+    if ( function_exists( 'as_unschedule_all_actions' ) ) {
+        as_unschedule_all_actions( 'sendit_ma_send_order', null, 'sendit-ma' );
+    }
 }
 register_deactivation_hook( __FILE__, 'sendit_ma_deactivate' );
+
+
+/**
+ * Mise à niveau des données enregistrées par les versions précédentes.
+ *
+ * Jusqu'à la 2.2.5, le checkout classique enregistrait l'IDENTIFIANT du
+ * district comme ville dans le compte du client (« 46 » au lieu de
+ * « Casablanca - Autres quartiers »). Une fois le plugin désactivé, le client
+ * retrouvait ce numéro comme ville. On le remplace par le nom, par lots, depuis
+ * l'administration.
+ */
+function sendit_ma_upgrade_data() {
+    if ( '2.2.6' === get_option( 'sendit_ma_data_version' ) || ! current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    $districts = get_option( 'sendit_ma_all_districts_list', array() );
+    if ( is_array( $districts ) && ! empty( $districts ) ) {
+        global $wpdb;
+        $after = (int) get_option( 'sendit_ma_upgrade_cursor', 0 );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Migration ponctuelle, par lots de 500 lignes.
+        $rows = $wpdb->get_results( $wpdb->prepare(
+            "SELECT umeta_id, user_id, meta_value FROM {$wpdb->usermeta}
+             WHERE meta_key IN ('billing_city', 'shipping_city') AND meta_value REGEXP '^[0-9]+$' AND umeta_id > %d
+             ORDER BY umeta_id ASC LIMIT 500",
+            $after
+        ) );
+        foreach ( (array) $rows as $row ) {
+            $value = trim( (string) $row->meta_value );
+            if ( ctype_digit( $value ) && isset( $districts[ (int) $value ] ) ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Idem : mise à jour par clé primaire.
+                $wpdb->update( $wpdb->usermeta, array( 'meta_value' => $districts[ (int) $value ] ), array( 'umeta_id' => (int) $row->umeta_id ) );
+                wp_cache_delete( (int) $row->user_id, 'user_meta' );
+            }
+            $after = (int) $row->umeta_id;
+        }
+        if ( 500 === count( (array) $rows ) ) {
+            update_option( 'sendit_ma_upgrade_cursor', $after, false );
+            return; // Lot suivant au prochain chargement de l'administration.
+        }
+    }
+    delete_option( 'sendit_ma_upgrade_cursor' );
+    update_option( 'sendit_ma_data_version', '2.2.6', false );
+}
+add_action( 'admin_init', 'sendit_ma_upgrade_data' );

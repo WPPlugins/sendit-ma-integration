@@ -14,7 +14,8 @@
 		'#billing-sendit-district',
 		'#shipping-sendit-district',
 		'select[name*="sendit/district"]',
-		'#billing_city.sendit-district-select'
+		'#billing_city.sendit-district-select',
+		'#shipping_city.sendit-district-select'
 	];
 
 	function ready( fn ) {
@@ -176,10 +177,68 @@
 		}
 	}
 
+	/**
+	 * Checkout classique : la liste des districts ne vaut que pour une adresse
+	 * au Maroc. Pour un autre pays, on la remplace par un champ texte libre
+	 * (même nom, donc même valeur envoyée à WooCommerce), et inversement si le
+	 * client revient au Maroc. Un seul des deux champs est actif à la fois :
+	 * un champ désactivé n'est pas envoyé avec le formulaire.
+	 */
+	function syncClassicCity( group ) {
+		var $ = window.jQuery;
+		var $select = $( '#' + group + '_city.sendit-district-select' );
+		if ( ! $select.length ) {
+			return;
+		}
+		var $country = $( '#' + group + '_country' );
+		var morocco = ! $country.length || ! $country.val() || $country.val() === 'MA';
+		var $row = $select.closest( '.form-row' );
+		var $text = $( '#' + group + '_city_sendit_text' );
+		if ( ! $text.length ) {
+			$text = $( '<input type="text" class="input-text" autocomplete="address-level2" />' )
+				.attr( 'id', group + '_city_sendit_text' )
+				.prop( 'disabled', true )
+				.hide();
+			// Après l'habillage Select2 s'il existe déjà, pour ne pas
+			// s'intercaler entre le <select> et son habillage.
+			var $wrapper = $select.parent();
+			$wrapper.append( $text );
+		}
+		var $skin = $row.find( '.select2-container' );
+		// Le libellé d'origine est mémorisé une fois : au changement de pays,
+		// WooCommerce réécrit les libellés d'adresse selon le pays choisi.
+		var $label = $row.find( 'label' ).first();
+		if ( ! $row.data( 'senditLabel' ) ) {
+			$row.data( 'senditLabel', $label.html() );
+		}
+
+		if ( morocco ) {
+			// display vide : Select2 garde le <select> masqué par sa propre
+			// classe, seul son habillage doit réapparaître.
+			$select.prop( 'disabled', false ).attr( 'name', group + '_city' ).css( 'display', '' );
+			$text.prop( 'disabled', true ).removeAttr( 'name' ).hide();
+			$skin.show();
+			if ( $label.html() !== $row.data( 'senditLabel' ) ) {
+				$label.html( $row.data( 'senditLabel' ) );
+			}
+		} else {
+			if ( ! $select.prop( 'disabled' ) ) {
+				$select.prop( 'disabled', true ).removeAttr( 'name' );
+				$text.prop( 'disabled', false ).attr( 'name', group + '_city' ).show();
+			}
+			$select.css( 'display', 'none' );
+			$skin.hide();
+		}
+	}
+
 	function scan() {
 		SELECTORS.forEach( function ( s ) {
 			Array.prototype.forEach.call( document.querySelectorAll( s ), enhance );
 		} );
+		if ( typeof window.jQuery !== 'undefined' ) {
+			syncClassicCity( 'billing' );
+			syncClassicCity( 'shipping' );
+		}
 	}
 
 	ready( function () {
@@ -207,6 +266,7 @@
 		// Checkout shortcode : WooCommerce reconstruit le formulaire.
 		if ( typeof window.jQuery !== 'undefined' ) {
 			window.jQuery( document.body ).on( 'updated_checkout', scan );
+			window.jQuery( document.body ).on( 'change', '#billing_country, #shipping_country', scan );
 		}
 	} );
 } )();

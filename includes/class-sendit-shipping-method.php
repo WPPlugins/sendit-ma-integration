@@ -48,6 +48,24 @@ class Sendit_Shipping_Method extends WC_Shipping_Method {
                 'default'     => __( 'Livraison', 'sendit-ma-integration' ),
                 'desc_tip'    => true,
             ),
+            // Livraison offerte par le marchand, toujours assurée par Sendit :
+            // la commande reste une commande Sendit (envoi automatique,
+            // étiquettes, suivi), seul le client ne paie pas les frais.
+            'free_min_amount' => array(
+                'title'       => __( 'Livraison offerte à partir de (MAD)', 'sendit-ma-integration' ),
+                'type'        => 'price',
+                'description' => __( 'Montant du panier à partir duquel la livraison Sendit est gratuite pour le client. Laissez vide pour toujours facturer le tarif Sendit.', 'sendit-ma-integration' ),
+                'default'     => '',
+                'placeholder' => '',
+                'desc_tip'    => true,
+            ),
+            'free_title' => array(
+                'title'       => __( 'Titre quand la livraison est offerte', 'sendit-ma-integration' ),
+                'type'        => 'text',
+                'default'     => __( 'Livraison gratuite', 'sendit-ma-integration' ),
+                'desc_tip'    => true,
+                'description' => __( 'C\'est le titre que le client verra au checkout.', 'sendit-ma-integration' ),
+            ),
         );
     }
 
@@ -94,25 +112,18 @@ class Sendit_Shipping_Method extends WC_Shipping_Method {
             return;
         }
 
-        // 2. Obtenir le district sélectionné.
-        $district_id = $package['destination']['city'] ?? 0;
-        
-        // Fallback AJAX si nécessaire
-        if ( ! is_numeric( $district_id ) ) {
-             $data = array();
-             // Recalcul AJAX du panier : la requête appartient à WooCommerce,
-             // qui a déjà validé son propre nonce avant d'arriver ici. On ne
-             // lit qu'une valeur, immédiatement réduite à un entier.
-             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce vérifié en amont par WooCommerce.
-             if ( ! empty( $_POST['post_data'] ) ) {
-                // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Idem.
-                parse_str( sanitize_text_field( wp_unslash( $_POST['post_data'] ) ), $data );
-             }
-             $district_id = isset( $data['billing_city'] ) ? absint( $data['billing_city'] ) : 0;
+        // Sendit ne livre qu'au Maroc.
+        if ( 'MA' !== ( $package['destination']['country'] ?? '' ) ) {
+            return;
         }
 
-        if ( empty( $district_id ) || ! is_numeric( $district_id ) ) {
-            return; 
+        // 2. Obtenir le district sélectionné : son nom (checkout classique,
+        // depuis la 2.2.6) ou son identifiant (checkout en blocs, commandes
+        // et adresses enregistrées par les versions précédentes).
+        $district_id = Sendit_MA_Orders::district_from_value( $package['destination']['city'] ?? '' );
+
+        if ( empty( $district_id ) ) {
+            return;
         }
 
         // 3. Obtenir le prix.
@@ -130,12 +141,27 @@ class Sendit_Shipping_Method extends WC_Shipping_Method {
         if ( ! isset( $prices_list[ $district_id ] ) ) {
             return;
         }
-        $fee = $prices_list[ $district_id ];
+        $fee   = $prices_list[ $district_id ];
+        $label = $this->title;
+
+        // Livraison offerte au-delà d'un montant de panier (TTC, remises
+        // déduites, frais de livraison exclus).
+        $threshold = $this->get_option( 'free_min_amount', '' );
+        if ( '' !== $threshold && is_numeric( $threshold ) && (float) $threshold >= 0 ) {
+            $total = 0.0;
+            foreach ( (array) ( $package['contents'] ?? array() ) as $item ) {
+                $total += (float) ( $item['line_total'] ?? 0 ) + (float) ( $item['line_tax'] ?? 0 );
+            }
+            if ( $total >= (float) $threshold ) {
+                $fee   = 0;
+                $label = $this->get_option( 'free_title', __( 'Livraison gratuite', 'sendit-ma-integration' ) );
+            }
+        }
 
         // 4. Ajouter le tarif
         $this->add_rate( array(
             'id'    => $this->get_rate_id(),
-            'label' => $this->title,
+            'label' => $label,
             'cost'  => $fee,
         ) );
     }

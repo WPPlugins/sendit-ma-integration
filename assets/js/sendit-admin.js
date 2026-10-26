@@ -130,6 +130,15 @@ jQuery( function ( $ ) {
 	} );
 
 	// ------------------------------------------------------------------
+	// Confirmation des actions qui ne se défont pas (nouvelle URL webhook)
+	// ------------------------------------------------------------------
+	$( '.sendit-confirm' ).on( 'click', function ( e ) {
+		if ( ! window.confirm( $( this ).data( 'confirm' ) ) ) {
+			e.preventDefault();
+		}
+	} );
+
+	// ------------------------------------------------------------------
 	// Copie de l'URL du webhook
 	// ------------------------------------------------------------------
 	$( '#sendit-copy-webhook-button' ).on( 'click', function ( e ) {

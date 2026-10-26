@@ -8,27 +8,15 @@
  */
 
 /* -------------------------------------------------------------------------
- * 1. Masquer les champs natifs remplacés par le champ Sendit.
+ * 1. Champs natifs remplacés par le champ Sendit.
  *
- * La ville, le code postal ET la région sont redondants : le district Sendit
- * porte déjà l'information de destination. Laisser la région visible affichait
- * deux listes de villes côte à côte, ce qui poussait les clients à remplir la
- * mauvaise.
+ * La ville, le code postal et la région sont redondants avec le district
+ * Sendit pour une adresse AU MAROC. Ils ne sont plus masqués ici : la 2.2.5
+ * les cachait par CSS pour toutes les adresses, si bien qu'un client livré à
+ * l'étranger ne pouvait plus saisir sa ville. Le masquage passe maintenant par
+ * les règles d'adresse de WooCommerce, pays par pays (voir
+ * Sendit_WooCommerce_Hooks::morocco_address_locale).
  * ---------------------------------------------------------------------- */
-.wc-block-components-address-form .wc-block-components-address-form__city,
-.wc-block-components-address-form .wc-block-components-address-form__postcode,
-.wc-block-components-address-form .wc-block-components-address-form__state,
-.wc-block-checkout__billing-fields  .wc-block-components-address-form__city,
-.wc-block-checkout__billing-fields  .wc-block-components-address-form__postcode,
-.wc-block-checkout__billing-fields  .wc-block-components-address-form__state,
-.wc-block-checkout__shipping-fields .wc-block-components-address-form__city,
-.wc-block-checkout__shipping-fields .wc-block-components-address-form__postcode,
-.wc-block-checkout__shipping-fields .wc-block-components-address-form__state,
-#billing-city_field, #shipping-city_field,
-#billing-postcode_field, #shipping-postcode_field,
-#billing-state_field, #shipping-state_field {
-    display: none !important;
-}
 
 /* -------------------------------------------------------------------------
  * 2. Mise en page du champ Sendit dans la grille d'adresse.

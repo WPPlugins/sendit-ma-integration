@@ -31,7 +31,11 @@ $sendit_ma_options = array(
     'sendit_ma_auto_send_statuses',
     'sendit_ma_force_phone_required',
     'sendit_ma_webhook_token',
+    'sendit_ma_webhook_previous',
     'sendit_ma_keys_fingerprint',
+    'sendit_ma_other_methods',
+    'sendit_ma_data_version',
+    'sendit_ma_upgrade_cursor',
 );
 
 foreach ( $sendit_ma_options as $sendit_ma_option ) {
@@ -40,12 +44,17 @@ foreach ( $sendit_ma_options as $sendit_ma_option ) {
 
 delete_transient( 'sendit_ma_access_token' );
 delete_transient( 'sendit_ma_auto_sync_notice' );
+delete_transient( 'sendit_ma_marked_products' );
 wp_clear_scheduled_hook( 'sendit_ma_refresh_districts' );
+if ( function_exists( 'as_unschedule_all_actions' ) ) {
+    as_unschedule_all_actions( 'sendit_ma_send_order', null, 'sendit-ma' );
+}
 
 // Transients d'erreurs d'actions en masse (un par utilisateur).
 global $wpdb;
 $wpdb->query(
     "DELETE FROM {$wpdb->options}
      WHERE option_name LIKE '_transient_sendit_bulk_%'
-        OR option_name LIKE '_transient_timeout_sendit_bulk_%'"
+        OR option_name LIKE '_transient_timeout_sendit_bulk_%'
+        OR option_name LIKE 'sendit\_ma\_lock\_%'"
 );
