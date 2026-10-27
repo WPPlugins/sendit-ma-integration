@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.2
-Stable tag: 2.2.6
+Stable tag: 2.2.7
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,6 +119,10 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 
 == Changelog ==
 
+= 2.2.7 =
+
+* **Order screen shows the parcel options that are really sent.** In the order's Sendit panel, "Default (…)" next to "Allow try on" could read "Yes" while "No" was sent to Sendit, as long as the plugin settings had never been saved. The label now uses the same default as the parcel itself (try on: No, opening: Yes, unless changed in the settings).
+
 = 2.2.6 =
 
 Delivery address, duplicate parcels, free shipping and checkout fixes, from issues reported by a merchant and reproduced on a test store.
@@ -213,6 +217,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.7 =
+Display fix: the order screen's default "try on" / "opening" labels now match what is sent to Sendit.
 
 = 2.2.6 =
 Recommended for all stores: parcels go to the delivery address instead of the billing one, duplicate parcels are prevented, online-paid orders are no longer collected twice, and free shipping works alongside Sendit.

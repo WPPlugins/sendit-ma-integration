@@ -1510,11 +1510,16 @@ class Sendit_WooCommerce_Hooks {
         $allow_try  = $order->get_meta( '_sendit_ma_allow_try_order',  true );
         $allow_open = $order->get_meta( '_sendit_ma_allow_open_order', true );
 
-        $default_try  = get_option( 'sendit_ma_default_allow_try',  'yes' );
-        $default_open = get_option( 'sendit_ma_default_allow_open', 'yes' );
+        // Le libellé « Par défaut (…) » doit annoncer la valeur réellement
+        // envoyée à Sendit. Il était calculé avec un repli « Oui » pour
+        // l'essayage, alors que l'envoi retombe sur « Non » : tant que les
+        // réglages n'avaient pas été enregistrés, la commande affichait
+        // « Par défaut (Oui) » et Sendit recevait « Non ».
+        $default_try  = Sendit_API_Handler::resolve_order_flag( null, '', 'sendit_ma_default_allow_try' );
+        $default_open = Sendit_API_Handler::resolve_order_flag( null, '', 'sendit_ma_default_allow_open' );
 
-        $default_try_label  = ( $default_try  === 'yes' ) ? __( 'Oui', 'sendit-ma-integration' ) : __( 'Non', 'sendit-ma-integration' );
-        $default_open_label = ( $default_open === 'yes' ) ? __( 'Oui', 'sendit-ma-integration' ) : __( 'Non', 'sendit-ma-integration' );
+        $default_try_label  = $default_try  ? __( 'Oui', 'sendit-ma-integration' ) : __( 'Non', 'sendit-ma-integration' );
+        $default_open_label = $default_open ? __( 'Oui', 'sendit-ma-integration' ) : __( 'Non', 'sendit-ma-integration' );
 
         echo '<p>' . esc_html__( 'Surchargez ici les options par défaut définies dans les réglages Sendit.ma.', 'sendit-ma-integration' ) . '</p>';
 
