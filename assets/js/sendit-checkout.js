@@ -135,6 +135,8 @@
 				placeholder: L.placeholder || '',
 				allowClear: true,
 				width: '100%',
+				// Boutique en arabe : liste et recherche de droite à gauche.
+				dir: document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
 				// Attaché au <body> pour ne pas être clippé par un parent
 				// en flex/grid.
 				dropdownParent: window.jQuery( document.body ),

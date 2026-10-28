@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sendit.ma for WooCommerce 2.2.7\n"
+"Project-Id-Version: Sendit.ma for WooCommerce 2.2.8\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sendit-ma-integration\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-26T16:52:24+01:00\n"
+"POT-Creation-Date: 2026-10-28T12:05:59+01:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sendit-ma-integration\n"
@@ -217,22 +217,22 @@ msgid "Ces valeurs sont envoyées à Sendit pour toutes les nouvelles commandes.
 msgstr ""
 
 #: includes/class-sendit-admin-settings.php:695
-#: includes/class-sendit-woocommerce-hooks.php:1516
-#: includes/class-sendit-woocommerce-hooks.php:1517
-#: includes/class-sendit-woocommerce-hooks.php:1525
-#: includes/class-sendit-woocommerce-hooks.php:1533
-#: includes/class-sendit-woocommerce-hooks.php:1645
-#: includes/class-sendit-woocommerce-hooks.php:1646
+#: includes/class-sendit-woocommerce-hooks.php:1521
+#: includes/class-sendit-woocommerce-hooks.php:1522
+#: includes/class-sendit-woocommerce-hooks.php:1530
+#: includes/class-sendit-woocommerce-hooks.php:1538
+#: includes/class-sendit-woocommerce-hooks.php:1650
+#: includes/class-sendit-woocommerce-hooks.php:1651
 msgid "Oui"
 msgstr ""
 
 #: includes/class-sendit-admin-settings.php:696
-#: includes/class-sendit-woocommerce-hooks.php:1516
-#: includes/class-sendit-woocommerce-hooks.php:1517
-#: includes/class-sendit-woocommerce-hooks.php:1526
-#: includes/class-sendit-woocommerce-hooks.php:1534
-#: includes/class-sendit-woocommerce-hooks.php:1645
-#: includes/class-sendit-woocommerce-hooks.php:1646
+#: includes/class-sendit-woocommerce-hooks.php:1521
+#: includes/class-sendit-woocommerce-hooks.php:1522
+#: includes/class-sendit-woocommerce-hooks.php:1531
+#: includes/class-sendit-woocommerce-hooks.php:1539
+#: includes/class-sendit-woocommerce-hooks.php:1650
+#: includes/class-sendit-woocommerce-hooks.php:1651
 msgid "Non"
 msgstr ""
 
@@ -291,7 +291,7 @@ msgstr ""
 #: includes/class-sendit-admin-settings.php:902
 #: includes/class-sendit-webhook-handler.php:97
 #: includes/class-sendit-woocommerce-hooks.php:1126
-#: includes/class-sendit-woocommerce-hooks.php:1865
+#: includes/class-sendit-woocommerce-hooks.php:1870
 msgid "Permission refusée."
 msgstr ""
 
@@ -334,89 +334,89 @@ msgstr ""
 msgid " Détails: "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:220
+#: includes/class-sendit-api-handler.php:221
 msgid "Erreur de connexion: "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:226
+#: includes/class-sendit-api-handler.php:227
 msgid "Réponse API invalide - aucune donnée trouvée."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:247
+#: includes/class-sendit-api-handler.php:259
 msgid "Synchronisation réussie."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:249
+#: includes/class-sendit-api-handler.php:261
 msgid "Aucun district trouvé."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:304
+#: includes/class-sendit-api-handler.php:316
 msgid "La liste des villes Sendit n'est pas synchronisée. Enregistrez vos clés API dans WooCommerce → Sendit.ma."
 msgstr ""
 
 #. translators: %s: order currency code, e.g. EUR.
-#: includes/class-sendit-api-handler.php:320
+#: includes/class-sendit-api-handler.php:332
 #, php-format
 msgid "La commande est en %s, alors que Sendit encaisse en dirhams (MAD). Indiquez le montant à encaisser en MAD dans le panneau Sendit de la commande."
 msgstr ""
 
 #. translators: %s: the delivery city written on the order.
-#: includes/class-sendit-api-handler.php:329
+#: includes/class-sendit-api-handler.php:341
 #, php-format
 msgid "Ville de livraison « %s » introuvable ou ambiguë dans la liste Sendit. Choisissez le district dans le panneau Sendit de la commande."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:336
+#: includes/class-sendit-api-handler.php:348
 msgid "ID de district de ramassage introuvable."
 msgstr ""
 
 #. translators: %s: the phone number written on the order.
-#: includes/class-sendit-api-handler.php:343
+#: includes/class-sendit-api-handler.php:355
 #, php-format
 msgid "Numéro de téléphone marocain manquant ou invalide (« %s »). Corrigez-le dans l'adresse de la commande."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:353
+#: includes/class-sendit-api-handler.php:365
 msgid "Commande "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:401
+#: includes/class-sendit-api-handler.php:413
 msgid "Pas de réponse de Sendit : "
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:408
+#: includes/class-sendit-api-handler.php:420
 msgid "Trop de demandes envoyées à Sendit, réessayez dans quelques minutes."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:414
+#: includes/class-sendit-api-handler.php:426
 msgid "Réponse inattendue de Sendit."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:416
+#: includes/class-sendit-api-handler.php:428
 msgid "Erreur inconnue."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:494
+#: includes/class-sendit-api-handler.php:506
 msgid "Code de colis manquant."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:504
+#: includes/class-sendit-api-handler.php:516
 msgid "Erreur inconnue lors de la récupération du colis."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:521
+#: includes/class-sendit-api-handler.php:533
 msgid "Aucune modification demandée."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:551
+#: includes/class-sendit-api-handler.php:563
 msgid "Erreur inconnue lors de la mise à jour du colis."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:648
+#: includes/class-sendit-api-handler.php:660
 msgid "Aucune référence à imprimer."
 msgstr ""
 
-#: includes/class-sendit-api-handler.php:691
+#: includes/class-sendit-api-handler.php:703
 msgid "Erreur inconnue lors de la génération des étiquettes."
 msgstr ""
 
@@ -426,11 +426,11 @@ msgstr ""
 msgid "Nouvelle tentative d'envoi à Sendit programmée dans %d minute(s)."
 msgstr ""
 
-#: includes/class-sendit-orders.php:387
+#: includes/class-sendit-orders.php:415
 msgid "Cette commande ne contient aucun produit à expédier."
 msgstr ""
 
-#: includes/class-sendit-orders.php:391
+#: includes/class-sendit-orders.php:419
 msgid "Sendit ne livre qu'au Maroc : l'adresse de livraison de cette commande est à l'étranger."
 msgstr ""
 
@@ -603,7 +603,7 @@ msgstr ""
 #: includes/class-sendit-woocommerce-hooks.php:201
 #: includes/class-sendit-woocommerce-hooks.php:1211
 #: includes/class-sendit-woocommerce-hooks.php:1222
-#: includes/class-sendit-woocommerce-hooks.php:1622
+#: includes/class-sendit-woocommerce-hooks.php:1627
 msgid "Sendit.ma :"
 msgstr ""
 
@@ -694,12 +694,12 @@ msgid "Télécharger"
 msgstr ""
 
 #: includes/class-sendit-woocommerce-hooks.php:1131
-#: includes/class-sendit-woocommerce-hooks.php:1870
+#: includes/class-sendit-woocommerce-hooks.php:1875
 msgid "Lien invalide ou expiré."
 msgstr ""
 
 #: includes/class-sendit-woocommerce-hooks.php:1136
-#: includes/class-sendit-woocommerce-hooks.php:1875
+#: includes/class-sendit-woocommerce-hooks.php:1880
 msgid "Commande non trouvée."
 msgstr ""
 
@@ -746,7 +746,7 @@ msgid "Sendit.ma : %1$d commande(s) mise(s) à jour, %2$d colis synchronisé(s) 
 msgstr ""
 
 #: includes/class-sendit-woocommerce-hooks.php:1365
-#: includes/class-sendit-woocommerce-hooks.php:1839
+#: includes/class-sendit-woocommerce-hooks.php:1844
 msgid "Voir les détails des erreurs"
 msgstr ""
 
@@ -837,73 +837,73 @@ msgstr ""
 msgid "Dernier statut Sendit :"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1519
+#: includes/class-sendit-woocommerce-hooks.php:1524
 msgid "Surchargez ici les options par défaut définies dans les réglages Sendit.ma."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1521
+#: includes/class-sendit-woocommerce-hooks.php:1526
 msgid "Autoriser l'essayage :"
 msgstr ""
 
 #. translators: %s is the default value configured in the plugin settings.
-#: includes/class-sendit-woocommerce-hooks.php:1524
-#: includes/class-sendit-woocommerce-hooks.php:1532
+#: includes/class-sendit-woocommerce-hooks.php:1529
+#: includes/class-sendit-woocommerce-hooks.php:1537
 #, php-format
 msgid "Par défaut (%s)"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1529
+#: includes/class-sendit-woocommerce-hooks.php:1534
 msgid "Autoriser l'ouverture :"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1539
+#: includes/class-sendit-woocommerce-hooks.php:1544
 msgid "Synchroniser ces options avec Sendit après enregistrement"
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1640
+#: includes/class-sendit-woocommerce-hooks.php:1645
 msgid "❌ Sendit.ma : échec de la mise à jour des options du colis : "
 msgstr ""
 
 #. translators: 1: whether the customer may try the item on, 2: whether the customer may open the parcel.
-#: includes/class-sendit-woocommerce-hooks.php:1644
+#: includes/class-sendit-woocommerce-hooks.php:1649
 #, php-format
 msgid "✔ Sendit.ma : options du colis mises à jour (essayage=%1$s, ouverture=%2$s)."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1722
+#: includes/class-sendit-woocommerce-hooks.php:1727
 msgid "Sendit : Envoyer à Sendit"
 msgstr ""
 
 #. translators: 1: sent, 2: skipped, 3: errors
-#: includes/class-sendit-woocommerce-hooks.php:1822
+#: includes/class-sendit-woocommerce-hooks.php:1827
 #, php-format
 msgid "Sendit.ma : %1$d commande(s) envoyée(s), %2$d ignorée(s) (déjà envoyée(s)), %3$d erreur(s)."
 msgstr ""
 
 #. translators: %d: number of orders sent in the background.
-#: includes/class-sendit-woocommerce-hooks.php:1830
+#: includes/class-sendit-woocommerce-hooks.php:1835
 #, php-format
 msgid "%d autre(s) commande(s) partent en arrière-plan dans quelques instants (voir les notes de commande)."
 msgstr ""
 
-#: includes/class-sendit-woocommerce-hooks.php:1879
+#: includes/class-sendit-woocommerce-hooks.php:1884
 msgid "Cette commande a déjà été envoyée à Sendit."
 msgstr ""
 
 #. translators: %s: sendit code
-#: includes/class-sendit-woocommerce-hooks.php:1891
+#: includes/class-sendit-woocommerce-hooks.php:1896
 #, php-format
 msgid "Commande envoyée à Sendit avec succès (code : %s)."
 msgstr ""
 
-#: sendit-ma-integration.php:97
+#: sendit-ma-integration.php:103
 msgid "Intégration Sendit.ma :"
 msgstr ""
 
-#: sendit-ma-integration.php:97
+#: sendit-ma-integration.php:103
 msgid "Ce plugin nécessite l'activation de WooCommerce."
 msgstr ""
 
-#: sendit-ma-integration.php:183
+#: sendit-ma-integration.php:189
 msgid "Une fois par semaine"
 msgstr ""

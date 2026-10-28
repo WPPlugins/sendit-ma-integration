@@ -207,6 +207,7 @@ class Sendit_API_Handler {
         $all_districts = [];
         $pickup_districts = [];
         $districts_prices = [];
+        $arabic_names = [];
 
         do {
             $url = add_query_arg( 'page', $current_page, $this->districts_url );
@@ -233,6 +234,16 @@ class Sendit_API_Handler {
                 }
                 $all_districts[ $district['id'] ] = $district['name'];
                 $districts_prices[ $district['id'] ] = $district['price'] ?? 0;
+                // Nom arabe, affiché au checkout des boutiques en arabe. Sendit
+                // le rembourre parfois de tatweel (U+0640), et pour quelques
+                // districts il n'est qu'une translittération latine : on ne
+                // garde que les noms réellement écrits en arabe.
+                $arabic = isset( $district['arabic_name'] ) && is_string( $district['arabic_name'] )
+                    ? trim( preg_replace( '/\s+/u', ' ', str_replace( "\u{0640}", '', $district['arabic_name'] ) ) )
+                    : '';
+                if ( '' !== $arabic && preg_match( '/\p{Arabic}/u', $arabic ) ) {
+                    $arabic_names[ $district['id'] ] = $arabic;
+                }
                 if ( isset($district['pickup_district']) && $district['pickup_district'] == 1 ) {
                     $pickup_districts[ $district['id'] ] = $district['name'];
                 }
@@ -244,6 +255,7 @@ class Sendit_API_Handler {
             self::save_list_option( 'sendit_ma_all_districts_list', $all_districts );
             self::save_list_option( 'sendit_ma_pickup_districts_list', $pickup_districts );
             self::save_list_option( 'sendit_ma_districts_prices_list', $districts_prices );
+            self::save_list_option( 'sendit_ma_districts_arabic_list', $arabic_names );
             return ['error' => false, 'message' => __( 'Synchronisation réussie.', 'sendit-ma-integration' )];
         }
         return ['error' => true, 'message' => __( 'Aucun district trouvé.', 'sendit-ma-integration' )];

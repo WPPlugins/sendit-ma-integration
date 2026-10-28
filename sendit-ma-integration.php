@@ -3,7 +3,7 @@
  * Plugin Name:       Sendit.ma for WooCommerce
  * Plugin URI:        https://plugins.sendit.ma/woocommerce
  * Description:       Automatise la création des livraisons via l'API Sendit.ma et gère les mises à jour de statut par Webhook.
- * Version:           2.2.7
+ * Version:           2.2.8
  * Author:            sendit.ma
  * Author URI:        https://www.sendit.ma
  * License:           GPL2
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 define( 'SENDIT_MA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SENDIT_MA_PLUGIN_FILE', __FILE__ );
-define( 'SENDIT_MA_VERSION', '2.2.7' );
+define( 'SENDIT_MA_VERSION', '2.2.8' );
 
 
 /**
@@ -57,14 +57,20 @@ add_action( 'before_woocommerce_init', function() {
 } );
 
 
-/*
- * Les traductions ne sont plus chargées à la main.
+/**
+ * Traductions livrées avec le plugin (arabe : ar et ary).
  *
- * Depuis WordPress 4.6, le chargement se fait automatiquement à la première
- * chaîne traduite, à partir de l'en-tête « Domain Path » ci-dessus et du
- * dossier /languages du plugin — appeler load_plugin_textdomain() ferait
- * double emploi, et le faire trop tôt empêche le chargement différé.
+ * Le chargement automatique de WordPress ne lit que les packs de langue de
+ * wp-content/languages ; le dossier /languages du plugin n'est consulté que
+ * s'il est déclaré ici. load_plugin_textdomain() ne fait que l'enregistrer,
+ * les fichiers sont lus à la première chaîne traduite. Priorité -10 : avant
+ * woocommerce_init (init, priorité 0), où le champ district du checkout en
+ * blocs reçoit son libellé.
  */
+function sendit_ma_load_textdomain() {
+    load_plugin_textdomain( 'sendit-ma-integration', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+}
+add_action( 'init', 'sendit_ma_load_textdomain', -10 );
 
 
 /**
@@ -228,10 +234,17 @@ register_deactivation_hook( __FILE__, 'sendit_ma_deactivate' );
  * « Casablanca - Autres quartiers »). Une fois le plugin désactivé, le client
  * retrouvait ce numéro comme ville. On le remplace par le nom, par lots, depuis
  * l'administration.
+ *
+ * 2.2.8 : les noms arabes des districts ne sont connus qu'après une
+ * synchronisation. Une boutique déjà synchronisée en lance une, en tâche de
+ * fond, au lieu d'attendre le rafraîchissement hebdomadaire.
  */
 function sendit_ma_upgrade_data() {
-    if ( '2.2.6' === get_option( 'sendit_ma_data_version' ) || ! current_user_can( 'manage_options' ) ) {
+    if ( '2.2.8' === get_option( 'sendit_ma_data_version' ) || ! current_user_can( 'manage_options' ) ) {
         return;
+    }
+    if ( get_option( 'sendit_ma_all_districts_list' ) && false === get_option( 'sendit_ma_districts_arabic_list' ) ) {
+        wp_schedule_single_event( time() + 10, 'sendit_ma_refresh_districts' );
     }
     $districts = get_option( 'sendit_ma_all_districts_list', array() );
     if ( is_array( $districts ) && ! empty( $districts ) ) {
@@ -259,6 +272,6 @@ function sendit_ma_upgrade_data() {
         }
     }
     delete_option( 'sendit_ma_upgrade_cursor' );
-    update_option( 'sendit_ma_data_version', '2.2.6', false );
+    update_option( 'sendit_ma_data_version', '2.2.8', false );
 }
 add_action( 'admin_init', 'sendit_ma_upgrade_data' );

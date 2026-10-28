@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.2
-Stable tag: 2.2.7
+Stable tag: 2.2.8
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,6 +119,11 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 
 == Changelog ==
 
+= 2.2.8 =
+
+* **Arabic checkout.** On a store whose language is Arabic (`ar`, `ary`), the city / district field, its search and the checkout messages are shown in Arabic, and districts are listed with the Arabic name provided by Sendit followed by the Latin one, so customers can search in either script. The value saved on the order and sent to Sendit is unchanged. Arabic names are fetched at the next city sync, which runs on its own after the update. The field is laid out right to left on right-to-left stores.
+* **The city / district field keeps the look of the page.** It no longer turns dark when the visitor's device is in dark mode while the store's theme stays light.
+
 = 2.2.7 =
 
 * **Order screen shows the parcel options that are really sent.** In the order's Sendit panel, "Default (…)" next to "Allow try on" could read "Yes" while "No" was sent to Sendit, as long as the plugin settings had never been saved. The label now uses the same default as the parcel itself (try on: No, opening: Yes, unless changed in the settings).
@@ -217,6 +222,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.8 =
+Arabic checkout (labels, messages and district names) on Arabic stores, and the district field no longer turns dark on devices in dark mode.
 
 = 2.2.7 =
 Display fix: the order screen's default "try on" / "opening" labels now match what is sent to Sendit.

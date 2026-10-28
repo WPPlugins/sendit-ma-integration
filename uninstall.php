@@ -26,6 +26,7 @@ $sendit_ma_options = array(
     'sendit_ma_all_districts_list',
     'sendit_ma_pickup_districts_list',
     'sendit_ma_districts_prices_list',
+    'sendit_ma_districts_arabic_list',
     'sendit_ma_default_allow_try',
     'sendit_ma_default_allow_open',
     'sendit_ma_auto_send_statuses',

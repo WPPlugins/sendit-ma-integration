@@ -1,0 +1,56 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sendit.ma for WooCommerce 2.2.8\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sendit-ma-integration\n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+"X-Domain: sendit-ma-integration\n"
+
+#: includes/class-sendit-shipping-method.php:33 includes/class-sendit-shipping-method.php:48
+msgid "Livraison"
+msgstr "التوصيل"
+
+#: includes/class-sendit-shipping-method.php:65 includes/class-sendit-shipping-method.php:157
+msgid "Livraison gratuite"
+msgstr "توصيل مجاني"
+
+#: includes/class-sendit-woocommerce-hooks.php:368
+msgid "--- Sélectionnez votre ville/quartier ---"
+msgstr "--- اختر مدينتك / حيّك ---"
+
+#: includes/class-sendit-woocommerce-hooks.php:378 includes/class-sendit-woocommerce-hooks.php:684 includes/class-sendit-woocommerce-hooks.php:736 includes/class-sendit-woocommerce-hooks.php:737
+msgid "Ville / District de Livraison"
+msgstr "مدينة / حي التوصيل"
+
+#: includes/class-sendit-woocommerce-hooks.php:379 includes/class-sendit-woocommerce-hooks.php:685
+msgid "Recherchez ou sélectionnez un district..."
+msgstr "ابحث عن مدينتك أو حيّك أو اختره..."
+
+#: includes/class-sendit-woocommerce-hooks.php:484 includes/class-sendit-woocommerce-hooks.php:518
+msgid "Sélectionnez votre ville / district de livraison dans la liste."
+msgstr "اختر مدينة / حي التوصيل من القائمة."
+
+#: includes/class-sendit-woocommerce-hooks.php:488 includes/class-sendit-woocommerce-hooks.php:521
+msgid "Indiquez un numéro de téléphone marocain valide (par exemple 06 12 34 56 78) : le livreur en a besoin."
+msgstr "أدخل رقم هاتف مغربي صحيح (مثلاً 06 12 34 56 78)، فعامل التوصيل يحتاج إليه."
+
+#: includes/class-sendit-woocommerce-hooks.php:686
+msgid "Aucun résultat trouvé"
+msgstr "لا توجد نتائج"
+
+#: includes/class-sendit-woocommerce-hooks.php:687
+msgid "Recherche…"
+msgstr "جارٍ البحث…"
+
+#: includes/class-sendit-woocommerce-hooks.php:688
+msgid "Ville"
+msgstr "المدينة"
+
+#: includes/class-sendit-woocommerce-hooks.php:738
+msgid "Sélectionnez votre ville/quartier"
+msgstr "اختر مدينتك / حيّك"

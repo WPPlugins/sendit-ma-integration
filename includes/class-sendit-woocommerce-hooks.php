@@ -366,8 +366,8 @@ class Sendit_WooCommerce_Hooks {
             return $fields;
         }
         $options = array( '' => __( '--- Sélectionnez votre ville/quartier ---', 'sendit-ma-integration' ) );
-        foreach ( Sendit_MA_Orders::districts() as $name ) {
-            $options[ $name ] = $name;
+        foreach ( Sendit_MA_Orders::districts() as $id => $name ) {
+            $options[ $name ] = Sendit_MA_Orders::district_label( $id, $name );
         }
         foreach ( array( 'billing', 'shipping' ) as $group ) {
             $key = $group . '_city';
@@ -727,7 +727,7 @@ class Sendit_WooCommerce_Hooks {
         foreach ( $districts as $id => $name ) {
             $options[] = array(
                 'value' => (string) $id,
-                'label' => (string) $name,
+                'label' => Sendit_MA_Orders::district_label( $id, $name ),
             );
         }
 

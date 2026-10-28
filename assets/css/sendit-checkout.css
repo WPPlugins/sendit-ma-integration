@@ -196,14 +196,32 @@ label.sendit-district-label {
 }
 
 /* -------------------------------------------------------------------------
- * 5. Thème sombre : ne pas forcer un fond blanc sur un thème sombre.
+ * 5. Pas de thème sombre automatique.
+ *
+ * Le champ suivait jusqu'ici le mode sombre de l'APPAREIL du visiteur
+ * (prefers-color-scheme), alors que le thème de la boutique, lui, reste
+ * clair : sur un téléphone en mode sombre, le champ ville devenait noir au
+ * milieu d'une page blanche. Il garde maintenant l'apparence des autres
+ * champs, comme ceux de WooCommerce.
  * ---------------------------------------------------------------------- */
-@media (prefers-color-scheme: dark) {
-    .sendit-district-row .select2-selection--single {
-        background: #1e1e1e !important;
-        border-color: #757575 !important;
-    }
-    .sendit-district-row .select2-selection--single .select2-selection__rendered {
-        color: #f0f0f1 !important;
-    }
+
+/* -------------------------------------------------------------------------
+ * 6. Boutiques de droite à gauche (arabe) : flèche et croix côté gauche.
+ * ---------------------------------------------------------------------- */
+[dir="rtl"] .sendit-district-row .select2-selection--single .select2-selection__arrow,
+[dir="rtl"] #billing-sendit-district_field .select2-selection--single .select2-selection__arrow,
+[dir="rtl"] #shipping-sendit-district_field .select2-selection--single .select2-selection__arrow {
+    right: auto !important;
+    left: 8px !important;
+}
+
+[dir="rtl"] .sendit-district-row .select2-selection--single .select2-selection__clear,
+[dir="rtl"] #billing-sendit-district_field .select2-selection--single .select2-selection__clear,
+[dir="rtl"] #shipping-sendit-district_field .select2-selection--single .select2-selection__clear {
+    margin-right: 0 !important;
+    margin-left: 18px !important;
+}
+
+[dir="rtl"] .sendit-district-row .select2-selection--single .select2-selection__rendered {
+    text-align: right !important;
 }

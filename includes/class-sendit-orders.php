@@ -81,6 +81,34 @@ class Sendit_MA_Orders {
     }
 
     /**
+     * La boutique s'affiche-t-elle en arabe (ar, ary, arq…) ?
+     */
+    public static function arabic_store() {
+        $locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+        return 0 === strpos( (string) $locale, 'ar' );
+    }
+
+    /**
+     * Libellé d'un district dans la liste du checkout.
+     *
+     * Sur une boutique en arabe : le nom arabe fourni par Sendit, suivi du
+     * nom latin entre parenthèses (le client peut chercher dans les deux
+     * écritures, et l'adresse reste lisible par le livreur). Sinon, le nom
+     * Sendit tel quel. La valeur enregistrée, elle, ne change pas.
+     */
+    public static function district_label( $id, $name ) {
+        if ( ! self::arabic_store() ) {
+            return (string) $name;
+        }
+        static $arabic = null;
+        if ( null === $arabic ) {
+            $arabic = get_option( 'sendit_ma_districts_arabic_list', array() );
+            $arabic = is_array( $arabic ) ? $arabic : array();
+        }
+        return isset( $arabic[ $id ] ) && '' !== $arabic[ $id ] ? $arabic[ $id ] . ' (' . $name . ')' : (string) $name;
+    }
+
+    /**
      * Forme comparable d'un nom de ville.
      *
      * Les accents sont repliés et non supprimés : « Sabaâ Aïyoun » et
