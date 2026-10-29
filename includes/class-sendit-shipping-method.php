@@ -113,7 +113,7 @@ class Sendit_Shipping_Method extends WC_Shipping_Method {
         }
 
         // Sendit ne livre qu'au Maroc.
-        if ( 'MA' !== ( $package['destination']['country'] ?? '' ) ) {
+        if ( ! Sendit_MA_Orders::is_morocco( $package['destination']['country'] ?? '' ) ) {
             return;
         }
 

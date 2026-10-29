@@ -3,7 +3,7 @@
  * Plugin Name:       Sendit.ma for WooCommerce
  * Plugin URI:        https://plugins.sendit.ma/woocommerce
  * Description:       Automatise la création des livraisons via l'API Sendit.ma et gère les mises à jour de statut par Webhook.
- * Version:           2.2.8
+ * Version:           2.2.9
  * Author:            sendit.ma
  * Author URI:        https://www.sendit.ma
  * License:           GPL2
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 define( 'SENDIT_MA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SENDIT_MA_PLUGIN_FILE', __FILE__ );
-define( 'SENDIT_MA_VERSION', '2.2.8' );
+define( 'SENDIT_MA_VERSION', '2.2.9' );
 
 
 /**
@@ -238,12 +238,15 @@ register_deactivation_hook( __FILE__, 'sendit_ma_deactivate' );
  * 2.2.8 : les noms arabes des districts ne sont connus qu'après une
  * synchronisation. Une boutique déjà synchronisée en lance une, en tâche de
  * fond, au lieu d'attendre le rafraîchissement hebdomadaire.
+ *
+ * 2.2.9 : la liste des districts de ramassage inclut tous les quartiers de
+ * Casablanca. Même chose : une boutique déjà synchronisée la recharge.
  */
 function sendit_ma_upgrade_data() {
-    if ( '2.2.8' === get_option( 'sendit_ma_data_version' ) || ! current_user_can( 'manage_options' ) ) {
+    if ( '2.2.9' === get_option( 'sendit_ma_data_version' ) || ! current_user_can( 'manage_options' ) ) {
         return;
     }
-    if ( get_option( 'sendit_ma_all_districts_list' ) && false === get_option( 'sendit_ma_districts_arabic_list' ) ) {
+    if ( get_option( 'sendit_ma_all_districts_list' ) ) {
         wp_schedule_single_event( time() + 10, 'sendit_ma_refresh_districts' );
     }
     $districts = get_option( 'sendit_ma_all_districts_list', array() );
@@ -272,6 +275,6 @@ function sendit_ma_upgrade_data() {
         }
     }
     delete_option( 'sendit_ma_upgrade_cursor' );
-    update_option( 'sendit_ma_data_version', '2.2.8', false );
+    update_option( 'sendit_ma_data_version', '2.2.9', false );
 }
 add_action( 'admin_init', 'sendit_ma_upgrade_data' );

@@ -266,6 +266,17 @@ class Sendit_MA_Orders {
     }
 
     /**
+     * L'adresse est-elle au Maroc ?
+     *
+     * Un pays vide compte pour le Maroc : les checkouts qui retirent le champ
+     * pays (Checkout Field Editor, formulaires COD…) enregistrent la commande
+     * sans pays. Seul un pays étranger explicite est exclu.
+     */
+    public static function is_morocco( $country ) {
+        return in_array( strtoupper( trim( (string) $country ) ), array( '', 'MA' ), true );
+    }
+
+    /**
      * Numéro marocain normalisé au format attendu par Sendit (0XXXXXXXXX).
      *
      * @return string Chaîne vide si le numéro n'est pas un numéro marocain.
@@ -415,7 +426,7 @@ class Sendit_MA_Orders {
             return new WP_Error( 'sendit_nothing_to_ship', __( 'Cette commande ne contient aucun produit à expédier.', 'sendit-ma-integration' ) );
         }
         $destination = self::destination( $order );
-        if ( 'MA' !== $destination['country'] ) {
+        if ( ! self::is_morocco( $destination['country'] ) ) {
             return new WP_Error( 'sendit_not_morocco', __( 'Sendit ne livre qu\'au Maroc : l\'adresse de livraison de cette commande est à l\'étranger.', 'sendit-ma-integration' ) );
         }
         return true;

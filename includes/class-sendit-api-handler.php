@@ -244,7 +244,13 @@ class Sendit_API_Handler {
                 if ( '' !== $arabic && preg_match( '/\p{Arabic}/u', $arabic ) ) {
                     $arabic_names[ $district['id'] ] = $arabic;
                 }
-                if ( isset($district['pickup_district']) && $district['pickup_district'] == 1 ) {
+                // Ramassage : les districts marqués pickup_district, plus tous
+                // ceux de Casablanca. Le drapeau ne marque à Casablanca que
+                // « Autres quartiers », alors que l'application Sendit propose
+                // (et l'API accepte) chaque quartier de la ville.
+                $pickup = ( isset( $district['pickup_district'] ) && 1 == $district['pickup_district'] )
+                    || 'Casablanca' === ( $district['ville'] ?? '' );
+                if ( $pickup ) {
                     $pickup_districts[ $district['id'] ] = $district['name'];
                 }
             }

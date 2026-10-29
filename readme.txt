@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.2
-Stable tag: 2.2.8
+Stable tag: 2.2.9
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,6 +119,11 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 
 == Changelog ==
 
+= 2.2.9 =
+
+* **Checkouts without a country field.** Some checkout editors remove the country field, so orders were saved without a country, and sending them to Sendit failed with "the delivery address is abroad". An address with no country is now treated as Moroccan for sending, automatic sending, shipping rates and the checkout's district and phone checks. Only an explicit foreign country is excluded.
+* **Every Casablanca district can be the pickup district.** The pickup list now offers each Casablanca district, as the Sendit app does, instead of only "Casablanca - Autres quartiers". The list is refreshed on its own after the update.
+
 = 2.2.8 =
 
 * **Arabic checkout.** On a store whose language is Arabic (`ar`, `ary`), the city / district field, its search and the checkout messages are shown in Arabic, and districts are listed with the Arabic name provided by Sendit followed by the Latin one, so customers can search in either script. The value saved on the order and sent to Sendit is unchanged. Arabic names are fetched at the next city sync, which runs on its own after the update. The field is laid out right to left on right-to-left stores.
@@ -222,6 +227,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.9 =
+Orders from checkouts without a country field can be sent to Sendit again, and every Casablanca district is available as the pickup district.
 
 = 2.2.8 =
 Arabic checkout (labels, messages and district names) on Arabic stores, and the district field no longer turns dark on devices in dark mode.

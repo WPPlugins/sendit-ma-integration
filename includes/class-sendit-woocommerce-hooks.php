@@ -430,7 +430,7 @@ class Sendit_WooCommerce_Hooks {
      */
     private function remember_destination_district( $order ) {
         $destination = Sendit_MA_Orders::destination( $order );
-        if ( 'MA' !== $destination['country'] ) {
+        if ( ! Sendit_MA_Orders::is_morocco( $destination['country'] ) ) {
             return 0;
         }
         $order->update_meta_data( '_sendit_ma_district_group', $destination['group'] );
@@ -477,7 +477,7 @@ class Sendit_WooCommerce_Hooks {
             return;
         }
         $group = ! empty( $data['ship_to_different_address'] ) ? 'shipping' : 'billing';
-        if ( 'MA' !== ( $data[ $group . '_country' ] ?? '' ) ) {
+        if ( ! Sendit_MA_Orders::is_morocco( $data[ $group . '_country' ] ?? '' ) ) {
             return;
         }
         if ( ! Sendit_MA_Orders::district_from_value( $data[ $group . '_city' ] ?? '' ) ) {
@@ -509,7 +509,7 @@ class Sendit_WooCommerce_Hooks {
         foreach ( $order->get_shipping_methods() as $method ) {
             $rate_ids[] = $method->get_method_id();
         }
-        if ( ! Sendit_MA_Orders::has_physical_items( $order ) || 'MA' !== Sendit_MA_Orders::destination( $order )['country']
+        if ( ! Sendit_MA_Orders::has_physical_items( $order ) || ! Sendit_MA_Orders::is_morocco( Sendit_MA_Orders::destination( $order )['country'] )
             || ! $this->checkout_uses_sendit( $product_ids, $rate_ids )
             || ! class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
             return;
@@ -821,7 +821,7 @@ class Sendit_WooCommerce_Hooks {
         $country_getter = 'get_' . $group . '_country';
         if ( method_exists( $wc_object, $country_getter ) ) {
             $country = (string) $wc_object->$country_getter();
-            if ( '' !== $country && 'MA' !== $country ) {
+            if ( ! Sendit_MA_Orders::is_morocco( $country ) ) {
                 return;
             }
         }
@@ -934,7 +934,7 @@ class Sendit_WooCommerce_Hooks {
 
             // Sendit ne livre qu'au Maroc : une adresse à l'étranger garde sa
             // ville et sa région telles quelles.
-            if ( 'MA' !== ( $package['destination']['country'] ?? '' ) ) {
+            if ( ! Sendit_MA_Orders::is_morocco( $package['destination']['country'] ?? '' ) ) {
                 continue;
             }
 
@@ -1683,7 +1683,7 @@ class Sendit_WooCommerce_Hooks {
 
         // 1. Vérifier si le panier nécessite les frais Sendit.ma
         // (Cette fonction vérifie maintenant la stratégie globale)
-        if ( 'MA' !== $country || ! $this->cart_requires_sendit_fee( $package ) ) {
+        if ( ! Sendit_MA_Orders::is_morocco( $country ) || ! $this->cart_requires_sendit_fee( $package ) ) {
             // NON, garder TOUS les tarifs SAUF Sendit
             foreach ( $rates as $rate_id => $rate ) {
                 if ( 'sendit_ma_shipping' === $rate->get_method_id() ) {
