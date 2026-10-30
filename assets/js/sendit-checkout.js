@@ -95,7 +95,13 @@
 		}
 		sel.dataset.senditS2Init = '1';
 
-		var row = sel.closest(
+		// Checkout classique : le champ garde la largeur, le libellé et
+		// l'apparence que WooCommerce et le thème donnent aux autres champs
+		// (comme la liste des pays). Seul le checkout en blocs a besoin de
+		// notre habillage.
+		var classic = sel.classList.contains( 'sendit-district-select' );
+
+		var row = classic ? null : sel.closest(
 			'.wc-block-components-select-input, ' +
 			'[id$="-sendit-district_field"], ' +
 			'#billing_city_field, ' +
@@ -155,6 +161,9 @@
 			// « No select2/compat/dropdownCss » et faisait échouer TOUTE
 			// l'initialisation — le champ restait une liste brute.
 			$sel.on( 'select2:open', function () {
+				if ( classic ) {
+					return;
+				}
 				var dd = document.querySelector(
 					'.select2-container--open .select2-dropdown'
 				);

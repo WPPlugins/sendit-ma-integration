@@ -24,7 +24,7 @@ class Sendit_WooCommerce_Hooks {
      */
     public function __construct() {
         // 2. Bouton d'action manuelle ("Envoyer à Sendit.ma")
-        add_filter( 'woocommerce_order_actions', array( $this, 'add_order_action' ) );
+        add_filter( 'woocommerce_order_actions', array( $this, 'add_order_action' ), 10, 2 );
         add_action( 'woocommerce_order_action_sendit_ma_create_delivery', array( $this, 'process_order_action' ) );
 
         // 2.b NOUVEAU : Envoi automatique à Sendit lors d'un changement de statut
@@ -113,7 +113,10 @@ class Sendit_WooCommerce_Hooks {
         add_action( 'add_meta_boxes_woocommerce_page_wc-orders', array( $this, 'add_sendit_meta_box_hpos' ), 10, 1 ); // HPOS
         // Priorité 50 : après l'enregistrement des adresses par WooCommerce
         // (priorité 40), qui écraserait sinon la ville alignée sur le district.
-        add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_sendit_options_meta_box' ), 50, 1 );
+        // 45 : après l'adresse (WooCommerce, 40) et avant les actions de
+        // commande (50), pour qu'une mise à jour du colis lancée dans le même
+        // enregistrement reçoive le district choisi ici.
+        add_action( 'woocommerce_process_shop_order_meta', array( $this, 'save_sendit_options_meta_box' ), 45, 1 );
 
         // 8. Filtre final pour cacher les autres méthodes
         add_filter( 'woocommerce_package_rates', array( $this, 'hide_other_shipping_methods' ), 101, 2 );
@@ -184,19 +187,28 @@ class Sendit_WooCommerce_Hooks {
      * 2. ACTIONS MANUELLES SUR LA COMMANDE
      * ------------------------------------------------------------------- */
 
-    public function add_order_action( $actions ) {
-        $actions['sendit_ma_create_delivery'] = __( 'Envoyer à Sendit.ma', 'sendit-ma-integration' );
+    public function add_order_action( $actions, $order = null ) {
+        $actions['sendit_ma_create_delivery'] = ( $order instanceof WC_Order && '' !== (string) $order->get_meta( '_sendit_ma_reference', true ) )
+            ? __( 'Mettre à jour le colis Sendit.ma', 'sendit-ma-integration' )
+            : __( 'Envoyer à Sendit.ma', 'sendit-ma-integration' );
         return $actions;
     }
 
     /**
      * Action « Envoyer à Sendit.ma » du menu d'actions de la commande.
      *
-     * La 2.2.5 ne vérifiait pas si la commande avait déjà un colis : choisir
-     * cette action sur une commande déjà envoyée créait un second colis.
+     * Sur une commande déjà envoyée, elle met à jour le colis existant avec
+     * les informations actuelles de la commande (2.2.10) ; elle n'en crée
+     * jamais un second.
+     *
+     * Elle s'exécute à l'enregistrement de la commande, après la sauvegarde
+     * de l'adresse et du panneau Sendit : le colis reçoit donc les
+     * modifications faites dans le même enregistrement.
      */
     public function process_order_action( $order ) {
-        $result = $this->create_sendit_delivery_for_order( $order, 'manual' );
+        $result = '' !== (string) $order->get_meta( '_sendit_ma_reference', true )
+            ? Sendit_MA_Sender::update( $order, 'manual' )
+            : $this->create_sendit_delivery_for_order( $order, 'manual' );
         if ( is_wp_error( $result ) && class_exists( 'WC_Admin_Meta_Boxes' ) ) {
             WC_Admin_Meta_Boxes::add_error( __( 'Sendit.ma :', 'sendit-ma-integration' ) . ' ' . $result->get_error_message() );
         }
@@ -374,19 +386,28 @@ class Sendit_WooCommerce_Hooks {
             if ( ! isset( $fields[ $group ][ $key ] ) ) {
                 continue;
             }
+            // Largeur et classes du champ ville d'origine conservées : un
+            // éditeur de champs (WooCommerce → Checkout Fields) peut l'avoir
+            // placé en « Left » ou « Right ». La 2.2.9 imposait la pleine largeur.
+            $class = array_values( array_filter( (array) ( $fields[ $group ][ $key ]['class'] ?? array() ), 'is_string' ) );
+            if ( ! array_intersect( $class, array( 'form-row-first', 'form-row-last', 'form-row-wide' ) ) ) {
+                $class[] = 'form-row-wide';
+            }
+            if ( ! in_array( 'address-field', $class, true ) ) {
+                $class[] = 'address-field';
+            }
             $fields[ $group ][ $key ] = array_merge( $fields[ $group ][ $key ], array(
                 'label'       => __( 'Ville / District de Livraison', 'sendit-ma-integration' ),
                 'placeholder' => __( 'Recherchez ou sélectionnez un district...', 'sendit-ma-integration' ),
                 'required'    => true,
-                'class'       => array( 'form-row-wide', 'address-field' ),
+                'class'       => $class,
                 // input_class cible le <select> lui-même ; 'class' ne s'applique
                 // qu'au <p> qui l'entoure. C'est cette classe que notre JS
                 // utilise pour reconnaître le champ à rendre recherchable.
-                'input_class' => array( 'sendit-district-select' ),
-                'clear'       => true,
+                'input_class' => array_merge( array_filter( (array) ( $fields[ $group ][ $key ]['input_class'] ?? array() ), 'is_string' ), array( 'sendit-district-select' ) ),
                 'type'        => 'select',
                 'options'     => $options,
-                'priority'    => 80,
+                'priority'    => $fields[ $group ][ $key ]['priority'] ?? 80,
             ) );
         }
         if ( isset( $fields['billing']['billing_phone'] ) && 'no' !== get_option( 'sendit_ma_force_phone_required', 'yes' ) ) {
@@ -1489,6 +1510,7 @@ class Sendit_WooCommerce_Hooks {
             echo '</details>';
         } else {
             echo '<p style="padding:6px;background:#e7f5ea;border-left:3px solid #46b450;"><strong>' . esc_html__( 'Code Sendit :', 'sendit-ma-integration' ) . '</strong> ' . esc_html( $sendit_code_inline ) . '</p>';
+            echo '<p><small style="color:#666;">' . esc_html__( 'Commande modifiée avant le ramassage ? Choisissez « Mettre à jour le colis Sendit.ma » dans les actions de la commande, puis enregistrez.', 'sendit-ma-integration' ) . '</small></p>';
 
             // NOUVEAU : Affichage du dernier statut connu côté Sendit (mis à jour
             // par le webhook). Utile pour voir le suivi sans devoir relire les notes.

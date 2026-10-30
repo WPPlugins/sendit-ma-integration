@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.2
-Stable tag: 2.2.9
+Stable tag: 2.2.10
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,6 +119,12 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 
 == Changelog ==
 
+= 2.2.10 =
+
+* **The customer's order note reaches Sendit.** The note written at checkout ("Order notes") is now sent as the parcel comment, so it shows on the label and in Sendit, followed by the order reference. Until now only the reference was sent.
+* **Update a parcel after editing the order.** On an order that already has a parcel, the order action becomes "Mettre à jour le colis Sendit.ma": it sends the order's current name, phone, address, district, amount, note and products to the existing parcel instead of creating a new one. Only possible while the parcel has not been picked up; afterwards it is managed from the Sendit account.
+* **The city / district field follows the checkout layout.** On the classic checkout it keeps the width, position and classes set for the city field (for example "Left" in a checkout field editor), and takes the look WooCommerce and the theme give to their other lists. The block checkout is unchanged.
+
 = 2.2.9 =
 
 * **Checkouts without a country field.** Some checkout editors remove the country field, so orders were saved without a country, and sending them to Sendit failed with "the delivery address is abroad". An address with no country is now treated as Moroccan for sending, automatic sending, shipping rates and the checkout's district and phone checks. Only an explicit foreign country is excluded.
@@ -227,6 +233,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.10 =
+The customer's order note is sent to Sendit, parcels can be updated from the order before pickup, and the city field follows the checkout's layout and theme.
 
 = 2.2.9 =
 Orders from checkouts without a country field can be sent to Sendit again, and every Casablanca district is available as the pickup district.

@@ -3,7 +3,7 @@
  * Plugin Name:       Sendit.ma for WooCommerce
  * Plugin URI:        https://plugins.sendit.ma/woocommerce
  * Description:       Automatise la création des livraisons via l'API Sendit.ma et gère les mises à jour de statut par Webhook.
- * Version:           2.2.9
+ * Version:           2.2.10
  * Author:            sendit.ma
  * Author URI:        https://www.sendit.ma
  * License:           GPL2
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 define( 'SENDIT_MA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SENDIT_MA_PLUGIN_FILE', __FILE__ );
-define( 'SENDIT_MA_VERSION', '2.2.9' );
+define( 'SENDIT_MA_VERSION', '2.2.10' );
 
 
 /**

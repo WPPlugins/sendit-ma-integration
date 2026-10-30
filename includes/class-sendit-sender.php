@@ -131,6 +131,87 @@ class Sendit_MA_Sender {
     }
 
     /**
+     * Statuts Sendit dans lesquels le colis n'a pas encore été ramassé, et
+     * peut donc être modifié depuis la commande.
+     */
+    const EDITABLE_STATUSES = array( 'PENDING', 'TO_PREPARE' );
+
+    /**
+     * Met à jour le colis Sendit déjà créé pour la commande : destinataire,
+     * téléphone, adresse, district, montant, note et produits sont renvoyés
+     * tels qu'ils sont aujourd'hui sur la commande.
+     *
+     * Refusé une fois le colis ramassé : il se gère alors depuis l'espace
+     * Sendit.
+     *
+     * @return string|WP_Error Code du colis, ou erreur.
+     */
+    public static function update( $order, $context = 'manual' ) {
+        if ( ! $order instanceof WC_Order ) {
+            return new WP_Error( 'invalid_order', __( 'Commande invalide.', 'sendit-ma-integration' ) );
+        }
+        $order_id = $order->get_id();
+        $lock     = Sendit_MA_Orders::lock( 'order-' . $order_id );
+        if ( ! $lock ) {
+            return new WP_Error( 'sendit_busy', __( 'Un envoi Sendit est déjà en cours pour cette commande. Patientez quelques secondes.', 'sendit-ma-integration' ) );
+        }
+
+        try {
+            $order = Sendit_MA_Orders::fresh_order( $order_id );
+            $code  = $order ? (string) $order->get_meta( '_sendit_ma_reference', true ) : '';
+            if ( '' === $code ) {
+                return new WP_Error( 'sendit_not_sent', __( 'Cette commande n\'a pas encore de colis Sendit.', 'sendit-ma-integration' ) );
+            }
+            if ( self::belongs_to_other_account( $order ) ) {
+                $error = self::other_account_error();
+                self::note_failure( $order, $context, $error );
+                return $error;
+            }
+
+            $api     = new Sendit_API_Handler();
+            $payload = $api->build_delivery_payload( $order );
+            if ( is_wp_error( $payload ) ) {
+                self::note_failure( $order, $context, $payload );
+                return $payload;
+            }
+
+            $current = $api->get_delivery( $code );
+            if ( is_wp_error( $current ) ) {
+                self::note_failure( $order, $context, $current );
+                return $current;
+            }
+            $status = strtoupper( (string) ( $current['status'] ?? '' ) );
+            if ( ! in_array( $status, self::EDITABLE_STATUSES, true ) ) {
+                $labels = class_exists( 'Sendit_MA_Webhook_Handler' ) ? Sendit_MA_Webhook_Handler::get_sendit_status_labels() : array();
+                $error  = new WP_Error( 'sendit_not_editable', sprintf(
+                    /* translators: 1: Sendit parcel code, 2: Sendit status. */
+                    __( 'Le colis %1$s ne peut plus être modifié depuis WooCommerce (statut Sendit : %2$s). Modifiez-le depuis votre espace Sendit.', 'sendit-ma-integration' ),
+                    $code,
+                    $labels[ $status ] ?? ( '' !== $status ? $status : '—' )
+                ) );
+                self::note_failure( $order, $context, $error );
+                return $error;
+            }
+
+            $result = $api->update_delivery( $code, $payload );
+            if ( is_wp_error( $result ) ) {
+                self::note_failure( $order, $context, $result );
+                return $result;
+            }
+
+            $order->add_order_note( self::prefix( $context ) . sprintf(
+                /* translators: 1: Sendit parcel code, 2: amount collected on delivery. */
+                __( '✔ Colis Sendit %1$s mis à jour avec les informations actuelles de la commande. Montant à encaisser : %2$s MAD. Si l\'étiquette était déjà imprimée, réimprimez-la.', 'sendit-ma-integration' ),
+                $code,
+                wc_format_decimal( $payload['amount'], 2 )
+            ) );
+            return $code;
+        } finally {
+            Sendit_MA_Orders::unlock( $lock );
+        }
+    }
+
+    /**
      * Rattache à la commande un colis déjà créé chez Sendit, saisi à la main
      * par le marchand.
      *

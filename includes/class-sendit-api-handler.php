@@ -367,8 +367,21 @@ class Sendit_API_Handler {
         $street = trim( $destination['address_1'] . ( '' !== $destination['address_2'] ? ' ' . $destination['address_2'] : '' ) );
         $customer_address = '' !== $street ? $street . ', ' . $city : $city;
 
-        $store_name = get_bloginfo('name');
+        // Note laissée par le client au checkout (« Notes de commande »), en
+        // tête : c'est elle que le livreur doit lire. Jusqu'à la 2.2.9 seule
+        // la référence de la commande était envoyée.
+        $store_name   = get_bloginfo('name');
         $comment_note = __( 'Commande ', 'sendit-ma-integration' ) . $store_name . "\n#" . $order->get_order_number();
+        // Sendit tronque le commentaire à 500 caractères sans prévenir : la
+        // note est raccourcie pour que la référence reste lisible.
+        $customer_note = trim( wp_strip_all_tags( (string) $order->get_customer_note() ) );
+        if ( '' !== $customer_note ) {
+            $room = 500 - mb_strlen( $comment_note ) - 1;
+            if ( mb_strlen( $customer_note ) > $room ) {
+                $customer_note = rtrim( mb_substr( $customer_note, 0, $room - 1 ) ) . '…';
+            }
+            $comment_note = $customer_note . "\n" . $comment_note;
+        }
 
         return array(
             'reference'          => (string) $order->get_order_number(),
@@ -558,6 +571,17 @@ class Sendit_API_Handler {
         // Filtrer les clés nulles pour ne pas envoyer "district_id": null
         $payload = array_filter( $payload, function( $v ) { return $v !== null; } );
 
+        return $this->update_delivery( $code, $payload );
+    }
+
+    /**
+     * Remplace les informations d'un colis Sendit existant (PUT).
+     *
+     * @param string $code    Code de colis Sendit.
+     * @param array  $payload Champs du colis, au format de build_delivery_payload().
+     * @return array|WP_Error Données du colis mis à jour, ou erreur.
+     */
+    public function update_delivery( $code, $payload ) {
         $result = $this->request( 'PUT', $this->deliveries_url . '/' . rawurlencode( $code ), $payload );
         if ( $result['error'] ) {
             return $result['error'];
