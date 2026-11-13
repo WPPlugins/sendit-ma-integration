@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.2
-Stable tag: 2.2.10
+Stable tag: 2.2.11
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,6 +118,12 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 4. The Sendit panel on an order: editable district, parcel code, last known status and options.
 
 == Changelog ==
+
+= 2.2.11 =
+
+* **Order statuses follow the parcel again.** Sendit's status notifications carry the parcel in `code` and the new status in `newStatus`; the plugin only read `reference` and `status`, so it refused every real notification and orders stayed in "Processing" after delivery. Both forms are now read (also inside a `data` or `delivery` object, or sent as a form), so "Livré" completes the order, "Annulé" cancels it, and so on.
+* **Searchable, alphabetical district list on the order.** The Sendit district list in the order panel is sorted alphabetically (accents ignored) and can be filtered by typing.
+* **The amount to collect stays editable after sending.** The "Montant à encaisser (MAD)" field is kept on orders that already have a parcel, and "Mettre à jour le colis Sendit.ma" sends the amount entered there. Until now the field disappeared once the parcel was created, so an amount corrected afterwards (for example 0 DH after a bank transfer) could not be saved and the update sent the order total.
 
 = 2.2.10 =
 
@@ -233,6 +239,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.11 =
+Order statuses update again when Sendit delivers, cancels or returns a parcel; the district list on the order is searchable; the amount to collect can be corrected after sending.
 
 = 2.2.10 =
 The customer's order note is sent to Sendit, parcels can be updated from the order before pickup, and the city field follows the checkout's layout and theme.

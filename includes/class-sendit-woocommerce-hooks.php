@@ -1445,7 +1445,13 @@ class Sendit_WooCommerce_Hooks {
 
         if ( ! empty( $all_districts ) ) {
             echo '<p><label for="sendit_ma_district_id"><strong>' . esc_html__( 'District Sendit :', 'sendit-ma-integration' ) . '</strong></label><br />';
-            echo '<select id="sendit_ma_district_id" name="sendit_ma_district_id" style="width:100%;">';
+            // Ordre alphabétique sans tenir compte des accents, et liste
+            // filtrable : WooCommerce charge déjà selectWoo sur l'écran de
+            // commande et l'applique à la classe wc-enhanced-select.
+            uasort( $all_districts, static function ( $a, $b ) {
+                return strnatcasecmp( remove_accents( (string) $a ), remove_accents( (string) $b ) );
+            } );
+            echo '<select id="sendit_ma_district_id" name="sendit_ma_district_id" class="wc-enhanced-select" style="width:100%;" data-placeholder="' . esc_attr__( 'Rechercher une ville Sendit…', 'sendit-ma-integration' ) . '" data-allow_clear="true">';
             echo '<option value="">' . esc_html__( '— Aucun —', 'sendit-ma-integration' ) . '</option>';
             foreach ( $all_districts as $id => $name ) {
                 printf(
@@ -1473,27 +1479,7 @@ class Sendit_WooCommerce_Hooks {
                 echo '<p style="padding:6px;background:#f0f6fc;border-left:3px solid #2271b1;font-size:12px;">' . esc_html__( 'Envoi à Sendit programmé en arrière-plan.', 'sendit-ma-integration' ) . '</p>';
             }
 
-            // Montant à encaisser : calculé, ou saisi à la main (acompte,
-            // paiement partiel, commande en devise étrangère…).
-            $override = $order->get_meta( '_sendit_ma_cod_amount', true );
-            $computed = is_numeric( $override ) ? null : Sendit_MA_Orders::collection_amount( $order );
-            if ( null === $computed ) {
-                $why = __( 'saisi à la main', 'sendit-ma-integration' );
-            } elseif ( Sendit_MA_Orders::is_prepaid( $order ) ) {
-                $why = __( 'commande déjà payée en ligne', 'sendit-ma-integration' );
-            } elseif ( (float) $order->get_total_refunded() > 0 ) {
-                $why = __( 'total moins les remboursements', 'sendit-ma-integration' );
-            } else {
-                $why = __( 'total de la commande', 'sendit-ma-integration' );
-            }
-            echo '<p><label for="sendit_ma_cod_amount"><strong>' . esc_html__( 'Montant à encaisser (MAD) :', 'sendit-ma-integration' ) . '</strong></label><br />';
-            printf(
-                '<input type="number" min="0" step="0.01" id="sendit_ma_cod_amount" name="sendit_ma_cod_amount" value="%1$s" placeholder="%2$s" style="width:100%%;" />',
-                esc_attr( is_numeric( $override ) ? wc_format_decimal( $override, 2 ) : '' ),
-                esc_attr( wc_format_decimal( (float) $computed, 2 ) )
-            );
-            /* translators: %s: where the amount comes from, e.g. "total de la commande". */
-            echo '<small style="display:block;color:#666;margin-top:4px;">' . esc_html( sprintf( __( 'Vide = automatique (%s).', 'sendit-ma-integration' ), $why ) ) . '</small></p>';
+            $this->render_cod_amount_field( $order );
 
             $send_url = wp_nonce_url(
                 add_query_arg( array( 'action' => 'sendit_ma_send_single', 'order_id' => $order_id ), admin_url( 'admin.php' ) ),
@@ -1511,6 +1497,12 @@ class Sendit_WooCommerce_Hooks {
         } else {
             echo '<p style="padding:6px;background:#e7f5ea;border-left:3px solid #46b450;"><strong>' . esc_html__( 'Code Sendit :', 'sendit-ma-integration' ) . '</strong> ' . esc_html( $sendit_code_inline ) . '</p>';
             echo '<p><small style="color:#666;">' . esc_html__( 'Commande modifiée avant le ramassage ? Choisissez « Mettre à jour le colis Sendit.ma » dans les actions de la commande, puis enregistrez.', 'sendit-ma-integration' ) . '</small></p>';
+
+            // Le montant reste modifiable après l'envoi : « Mettre à jour le
+            // colis » le reprend. Masqué jusqu'à la 2.2.10, un montant corrigé
+            // après l'envoi ne pouvait pas être enregistré et la mise à jour
+            // renvoyait le total de la commande.
+            $this->render_cod_amount_field( $order, true );
 
             // NOUVEAU : Affichage du dernier statut connu côté Sendit (mis à jour
             // par le webhook). Utile pour voir le suivi sans devoir relire les notes.
@@ -1567,6 +1559,39 @@ class Sendit_WooCommerce_Hooks {
         }
     }
 
+    /**
+     * Montant à encaisser : calculé, ou saisi à la main (acompte, paiement
+     * partiel, virement déjà reçu, commande en devise étrangère…).
+     *
+     * @param WC_Order $order
+     * @param bool     $sent Le colis existe déjà : la saisie servira à « Mettre à jour le colis ».
+     */
+    private function render_cod_amount_field( $order, $sent = false ) {
+        $override = $order->get_meta( '_sendit_ma_cod_amount', true );
+        $computed = is_numeric( $override ) ? null : Sendit_MA_Orders::collection_amount( $order );
+        if ( null === $computed ) {
+            $why = __( 'saisi à la main', 'sendit-ma-integration' );
+        } elseif ( Sendit_MA_Orders::is_prepaid( $order ) ) {
+            $why = __( 'commande déjà payée en ligne', 'sendit-ma-integration' );
+        } elseif ( (float) $order->get_total_refunded() > 0 ) {
+            $why = __( 'total moins les remboursements', 'sendit-ma-integration' );
+        } else {
+            $why = __( 'total de la commande', 'sendit-ma-integration' );
+        }
+        echo '<p><label for="sendit_ma_cod_amount"><strong>' . esc_html__( 'Montant à encaisser (MAD) :', 'sendit-ma-integration' ) . '</strong></label><br />';
+        printf(
+            '<input type="number" min="0" step="0.01" id="sendit_ma_cod_amount" name="sendit_ma_cod_amount" value="%1$s" placeholder="%2$s" style="width:100%%;" />',
+            esc_attr( is_numeric( $override ) ? wc_format_decimal( $override, 2 ) : '' ),
+            esc_attr( wc_format_decimal( (float) $computed, 2 ) )
+        );
+        /* translators: %s: where the amount comes from, e.g. "total de la commande". */
+        $help = sprintf( __( 'Vide = automatique (%s).', 'sendit-ma-integration' ), $why );
+        if ( $sent ) {
+            $help .= ' ' . __( 'Repris par « Mettre à jour le colis Sendit.ma ».', 'sendit-ma-integration' );
+        }
+        echo '<small style="display:block;color:#666;margin-top:4px;">' . esc_html( $help ) . '</small></p>';
+    }
+
     public function save_sendit_options_meta_box( $order_id ) {
         if ( ! isset( $_POST['sendit_ma_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['sendit_ma_nonce'] ) ), 'sendit_ma_save_order_options' ) ) {
             return;
@@ -1609,7 +1634,7 @@ class Sendit_WooCommerce_Hooks {
         }
 
         // Montant à encaisser saisi à la main (vide = calcul automatique).
-        if ( isset( $_POST['sendit_ma_cod_amount'] ) && empty( $order->get_meta( '_sendit_ma_reference', true ) ) ) {
+        if ( isset( $_POST['sendit_ma_cod_amount'] ) ) {
             $amount = sanitize_text_field( wp_unslash( $_POST['sendit_ma_cod_amount'] ) );
             $amount = str_replace( ',', '.', trim( $amount ) );
             if ( '' === $amount ) {

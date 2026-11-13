@@ -200,16 +200,16 @@ class Sendit_MA_Webhook_Handler {
             wp_send_json_error( array( 'message' => __( 'Corps de webhook trop volumineux.', 'sendit-ma-integration' ) ), 413 );
             return;
         }
-        $data = json_decode( $raw_data, true );
+        $data = self::parse_notification( $raw_data );
 
-        if ( ! is_array( $data ) || ! isset( $data['reference'], $data['status'] ) || ! is_scalar( $data['reference'] ) || ! is_string( $data['status'] ) ) {
+        if ( '' === $data['reference'] || '' === $data['status'] ) {
             sendit_ma_log( 'Webhook: Données invalides ou manquantes reçues.' );
             wp_send_json_error( array( 'message' => __( 'Données de webhook invalides ou manquantes.', 'sendit-ma-integration' ) ), 400 );
             return;
         }
 
-        $reference     = sanitize_text_field( (string) $data['reference'] );
-        $sendit_status = self::canonical_status( sanitize_text_field( $data['status'] ) );
+        $reference     = $data['reference'];
+        $sendit_status = self::canonical_status( $data['status'] );
         if ( '' === $reference || ! preg_match( '/^[A-Z][A-Z0-9_]{0,63}$/', $sendit_status ) ) {
             wp_send_json_error( array( 'message' => __( 'Données de webhook invalides ou manquantes.', 'sendit-ma-integration' ) ), 400 );
             return;
@@ -246,6 +246,54 @@ class Sendit_MA_Webhook_Handler {
             Sendit_MA_Orders::unlock( $lock );
         }
         wp_send_json_success( array( 'message' => $message ), 200 );
+    }
+
+    /**
+     * Lit le code du colis et le nouveau statut dans ce que Sendit envoie.
+     *
+     * Sendit envoie le statut dans `newStatus` et le colis dans `code` :
+     *   { event: 'delivery.status.update', code: 'DH23F40AAED',
+     *     oldStatus: 'DELIVERING', newStatus: 'UNREACHABLE', ... }
+     * Jusqu'à la 2.2.10, seuls `reference` et `status` étaient lus, si bien
+     * que chaque notification réelle était refusée (400) et que les commandes
+     * ne suivaient jamais leur colis. Les deux formes sont lues, ainsi qu'une
+     * enveloppe `data`, un objet `delivery` et un envoi en formulaire.
+     *
+     * @return array{reference: string, status: string, event_id: string}
+     */
+    private static function parse_notification( $raw ) {
+        $decoded = json_decode( (string) $raw, true );
+        if ( ! is_array( $decoded ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Webhook authentifié par jeton partagé.
+            $decoded = is_array( $_POST ) ? wp_unslash( $_POST ) : array();
+        }
+        $body     = isset( $decoded['data'] ) && is_array( $decoded['data'] ) ? $decoded['data'] : $decoded;
+        $delivery = isset( $body['delivery'] ) && is_array( $body['delivery'] ) ? $body['delivery'] : array();
+
+        $pick = static function ( array $sources, array $keys ) {
+            foreach ( $sources as $source ) {
+                foreach ( $keys as $key ) {
+                    if ( isset( $source[ $key ] ) && is_scalar( $source[ $key ] ) && '' !== trim( (string) $source[ $key ] ) ) {
+                        return sanitize_text_field( (string) $source[ $key ] );
+                    }
+                }
+            }
+            return '';
+        };
+
+        $event = $pick( array( $body ), array( 'event_id' ) );
+        if ( '' === $event ) {
+            // Pas d'identifiant d'événement chez Sendit : le colis, le statut et
+            // l'heure de l'action en tiennent lieu pour écarter un renvoi.
+            $at    = $pick( array( $body, $delivery ), array( 'lastActionAt' ) );
+            $event = '' !== $at ? $pick( array( $body, $delivery ), array( 'code', 'reference' ) ) . '|' . $pick( array( $body, $delivery ), array( 'newStatus', 'status' ) ) . '|' . $at : '';
+        }
+
+        return array(
+            'reference' => substr( $pick( array( $body, $delivery ), array( 'code', 'reference' ) ), 0, 64 ),
+            'status'    => substr( $pick( array( $body, $delivery ), array( 'newStatus', 'status' ) ), 0, 64 ),
+            'event_id'  => $event,
+        );
     }
 
     /**
