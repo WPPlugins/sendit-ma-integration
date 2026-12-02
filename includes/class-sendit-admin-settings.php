@@ -28,6 +28,27 @@ class Sendit_Admin_Settings {
         // Synchronisation automatique après l'enregistrement des réglages.
         add_action( 'admin_init', array( $this, 'maybe_auto_sync_districts' ), 20 );
         add_action( 'admin_notices', array( $this, 'render_auto_sync_notice' ) );
+
+        // options.php exige manage_options par défaut : on lui donne la même
+        // capacité qu'à la page, sinon l'enregistrement serait refusé.
+        add_filter( 'option_page_capability_sendit_ma_integration_settings', array( __CLASS__, 'capability' ) );
+    }
+
+    /**
+     * Capacité requise pour les réglages Sendit : page, enregistrement, test
+     * des clés, synchronisation des villes et nouveau jeton de webhook.
+     *
+     * manage_woocommerce, comme les réglages Livraison et Paiements de
+     * WooCommerce : le gérant de la boutique branche son propre compte Sendit
+     * sans être administrateur du site (cas des réseaux multisite). Le filtre
+     * « sendit_ma_settings_capability » permet de la restreindre, par exemple
+     * à 'manage_options'.
+     *
+     * @return string
+     */
+    public static function capability() {
+        $capability = apply_filters( 'sendit_ma_settings_capability', 'manage_woocommerce' );
+        return ( is_string( $capability ) && '' !== $capability ) ? $capability : 'manage_options';
     }
 
     /* -------------------------------------------------------------------
@@ -58,7 +79,7 @@ class Sendit_Admin_Settings {
      * appel réseau de plusieurs secondes à chaque fois.
      */
     public function maybe_auto_sync_districts() {
-        if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
+        if ( ! is_admin() || ! current_user_can( self::capability() ) ) {
             return;
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Simple lecture de contexte ; l'enregistrement lui-même a déjà été validé par options.php.
@@ -142,8 +163,8 @@ class Sendit_Admin_Settings {
         $hook = add_submenu_page(
             'woocommerce',
             __( 'Réglages Sendit.ma', 'sendit-ma-integration' ),
-            'Sendit.ma', // Le nom du menu est ok
-            'manage_options', 
+            'Sendit.ma',
+            self::capability(),
             'sendit-ma-settings', 
             array( $this, 'render_settings_page_content' )
         );
@@ -487,7 +508,7 @@ class Sendit_Admin_Settings {
      * Affiche le contenu HTML de la page de réglages
      */
     public function render_settings_page_content() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( self::capability() ) ) {
             return;
         }
         
@@ -868,7 +889,7 @@ class Sendit_Admin_Settings {
 
         // Le nonce seul ne suffit pas : ce point d'entrée interroge l'API avec
         // les clés de la boutique, il doit être réservé aux administrateurs.
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( self::capability() ) ) {
             wp_send_json_error( array( 'message' => __( 'Permission refusée.', 'sendit-ma-integration' ) ) );
             return;
         }
@@ -898,7 +919,7 @@ class Sendit_Admin_Settings {
      */
     public function ajax_sync_districts_callback() {
         check_ajax_referer( 'sendit_ma_sync_nonce', 'security' );
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( self::capability() ) ) {
             wp_send_json_error( ['message' => __( 'Permission refusée.', 'sendit-ma-integration' )] );
             return;
         }

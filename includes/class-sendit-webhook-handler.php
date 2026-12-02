@@ -93,7 +93,7 @@ class Sendit_MA_Webhook_Handler {
     }
 
     public static function handle_rotation() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Sendit_Admin_Settings::capability() ) ) {
             wp_die( esc_html__( 'Permission refusée.', 'sendit-ma-integration' ), '', array( 'response' => 403 ) );
         }
         check_admin_referer( 'sendit_ma_rotate_webhook' );

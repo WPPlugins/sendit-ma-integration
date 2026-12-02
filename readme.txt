@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Requires Plugins: woocommerce
 WC requires at least: 6.0
 WC tested up to: 11.2
-Stable tag: 2.2.11
+Stable tag: 2.2.12
 License: GPL2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,6 +118,10 @@ Yes. The plugin is free and no feature is gated. You need an active Sendit.ma ac
 4. The Sendit panel on an order: editable district, parcel code, last known status and options.
 
 == Changelog ==
+
+= 2.2.12 =
+
+* **Shop managers can connect Sendit.** The Sendit settings page, its "Enregistrer", "Tester la connexion" and city sync buttons and the webhook token reset now require the WooCommerce capability `manage_woocommerce`, like WooCommerce's own Shipping and Payments settings, instead of the site administrator capability `manage_options`. A merchant with the Shop Manager role (or a restricted role on a Multisite network) can now connect and manage his own Sendit account. Sites that want to keep these settings for administrators only can set the capability back with the `sendit_ma_settings_capability` filter, for example `add_filter( 'sendit_ma_settings_capability', fn() => 'manage_options' );`.
 
 = 2.2.11 =
 
@@ -239,6 +243,9 @@ Other:
 * Product and variant details forwarded to Sendit.
 
 == Upgrade Notice ==
+
+= 2.2.12 =
+Shop managers (manage_woocommerce) can now open the Sendit settings and connect their own Sendit account; a filter keeps them admin-only if you prefer.
 
 = 2.2.11 =
 Order statuses update again when Sendit delivers, cancels or returns a parcel; the district list on the order is searchable; the amount to collect can be corrected after sending.

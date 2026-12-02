@@ -3,7 +3,7 @@
  * Plugin Name:       Sendit.ma for WooCommerce
  * Plugin URI:        https://plugins.sendit.ma/woocommerce
  * Description:       Automatise la création des livraisons via l'API Sendit.ma et gère les mises à jour de statut par Webhook.
- * Version:           2.2.11
+ * Version:           2.2.12
  * Author:            sendit.ma
  * Author URI:        https://www.sendit.ma
  * License:           GPL2
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 define( 'SENDIT_MA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SENDIT_MA_PLUGIN_FILE', __FILE__ );
-define( 'SENDIT_MA_VERSION', '2.2.11' );
+define( 'SENDIT_MA_VERSION', '2.2.12' );
 
 
 /**
@@ -243,7 +243,8 @@ register_deactivation_hook( __FILE__, 'sendit_ma_deactivate' );
  * Casablanca. Même chose : une boutique déjà synchronisée la recharge.
  */
 function sendit_ma_upgrade_data() {
-    if ( '2.2.9' === get_option( 'sendit_ma_data_version' ) || ! current_user_can( 'manage_options' ) ) {
+    // La classe n'est chargée que si WooCommerce est actif.
+    if ( '2.2.9' === get_option( 'sendit_ma_data_version' ) || ! class_exists( 'Sendit_Admin_Settings' ) || ! current_user_can( Sendit_Admin_Settings::capability() ) ) {
         return;
     }
     if ( get_option( 'sendit_ma_all_districts_list' ) ) {
